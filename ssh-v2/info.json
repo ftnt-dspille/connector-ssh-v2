@@ -1,0 +1,466 @@
+{
+  "name": "ssh-v2",
+  "label": "SSH v2",
+  "description": "Run commands and scripts and move files over SSH and SFTP. Safe argument quoting, separate connect and command timeouts, exit-code checks, host key pinning, sudo over stdin. Built to run on agents.",
+  "publisher": "Fortinet",
+  "cs_approved": false,
+  "cs_compatible": true,
+  "version": "1.0.0",
+  "category": "Utilities",
+  "icon_small_name": "ssh_small.png",
+  "icon_large_name": "ssh_large.png",
+  "help_online": "",
+  "tags": [
+    "SSH",
+    "SFTP"
+  ],
+  "configuration": {
+    "fields": [
+      {
+        "title": "Host",
+        "name": "host",
+        "type": "text",
+        "required": true,
+        "editable": true,
+        "visible": true,
+        "tooltip": "Host name or IP address of the SSH server."
+      },
+      {
+        "title": "Port",
+        "name": "port",
+        "type": "integer",
+        "required": false,
+        "editable": true,
+        "visible": true,
+        "value": 22,
+        "tooltip": "SSH port. Default 22."
+      },
+      {
+        "title": "Username",
+        "name": "username",
+        "type": "text",
+        "required": true,
+        "editable": true,
+        "visible": true,
+        "tooltip": "Account the connector signs in as."
+      },
+      {
+        "title": "Authentication Type",
+        "name": "auth_type",
+        "type": "select",
+        "required": true,
+        "editable": true,
+        "visible": true,
+        "options": [
+          "Password",
+          "Private Key"
+        ],
+        "value": "Password",
+        "tooltip": "Sign in with a password or a private key.",
+        "onchange": {
+          "Password": [
+            {
+              "title": "Password",
+              "name": "password",
+              "type": "password",
+              "required": true,
+              "editable": true,
+              "visible": true,
+              "isOnChange": true,
+              "onChangeParam": "Authentication Type",
+              "onChangeOption": "Password"
+            }
+          ],
+          "Private Key": [
+            {
+              "title": "Private Key",
+              "name": "private_key",
+              "type": "textarea",
+              "required": true,
+              "editable": true,
+              "visible": true,
+              "tooltip": "PEM or OpenSSH private key (Ed25519, ECDSA or RSA).",
+              "isOnChange": true,
+              "onChangeParam": "Authentication Type",
+              "onChangeOption": "Private Key"
+            },
+            {
+              "title": "Key Passphrase",
+              "name": "key_passphrase",
+              "type": "password",
+              "required": false,
+              "editable": true,
+              "visible": true,
+              "tooltip": "Only for an encrypted key.",
+              "isOnChange": true,
+              "onChangeParam": "Authentication Type",
+              "onChangeOption": "Private Key"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Host Key Policy",
+        "name": "host_key_policy",
+        "type": "select",
+        "required": true,
+        "editable": true,
+        "visible": true,
+        "options": [
+          "Accept Any Host Key",
+          "Pin Host Key Fingerprint"
+        ],
+        "value": "Accept Any Host Key",
+        "tooltip": "Pin the server's key to refuse a different server answering at this address. Get the fingerprint with the Get Host Key action or ssh-keygen -lf.",
+        "onchange": {
+          "Accept Any Host Key": [],
+          "Pin Host Key Fingerprint": [
+            {
+              "title": "Host Key Fingerprint",
+              "name": "host_key_fingerprint",
+              "type": "text",
+              "required": true,
+              "editable": true,
+              "visible": true,
+              "placeholder": "SHA256:...",
+              "tooltip": "SHA256 fingerprint as ssh-keygen -lf prints it.",
+              "isOnChange": true,
+              "onChangeParam": "Host Key Policy",
+              "onChangeOption": "Pin Host Key Fingerprint"
+            }
+          ]
+        }
+      },
+      {
+        "title": "Connect Timeout (s)",
+        "name": "connect_timeout",
+        "type": "integer",
+        "required": false,
+        "editable": true,
+        "visible": true,
+        "value": 10,
+        "tooltip": "Seconds to connect and sign in. A command's run time is set separately."
+      },
+      {
+        "title": "Command Timeout (s)",
+        "name": "command_timeout",
+        "type": "integer",
+        "required": false,
+        "editable": true,
+        "visible": true,
+        "value": 300,
+        "tooltip": "Default limit for how long a command may run. Actions can override it."
+      },
+      {
+        "title": "Sudo Password",
+        "name": "sudo_password",
+        "type": "password",
+        "required": false,
+        "editable": true,
+        "visible": true,
+        "tooltip": "Sent to sudo on stdin when an action runs as sudo. Leave empty for passwordless sudo."
+      }
+    ]
+  },
+  "operations": [
+    {
+      "operation": "run_command",
+      "title": "Run Command",
+      "category": "investigation",
+      "annotation": "run_command",
+      "description": "Run a command on the server. Put values from records in Arguments: each one is quoted, so spaces, quotes and ; stay part of the value.",
+      "parameters": [
+        {
+          "title": "Command",
+          "name": "command",
+          "type": "text",
+          "required": true,
+          "editable": true,
+          "visible": true,
+          "placeholder": "ls -l",
+          "tooltip": "The program and any fixed options, exactly as typed in a shell. Do not paste record values here."
+        },
+        {
+          "title": "Arguments",
+          "name": "arguments",
+          "type": "textarea",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "tooltip": "One argument per line, or a JSON list. Each is shell-quoted and appended to Command."
+        },
+        {
+          "title": "Run as sudo",
+          "name": "use_sudo",
+          "type": "checkbox",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "value": false,
+          "tooltip": "Run through sudo -S; the configuration's Sudo Password is sent on stdin."
+        },
+        {
+          "title": "Use PTY",
+          "name": "use_pty",
+          "type": "checkbox",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "value": false,
+          "tooltip": "Allocate a terminal. Only for commands that refuse to run without one; output lines then end in CR LF."
+        },
+        {
+          "title": "Command Timeout (s)",
+          "name": "command_timeout",
+          "type": "integer",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "tooltip": "Overrides the configuration's Command Timeout for this step."
+        },
+        {
+          "title": "Allowed Exit Codes",
+          "name": "allowed_exit_codes",
+          "type": "text",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "value": "0",
+          "tooltip": "Comma-separated exit codes that count as success, or * for any."
+        },
+        {
+          "title": "Max Output (KB)",
+          "name": "max_output_kb",
+          "type": "integer",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "value": 1024,
+          "tooltip": "stdout and stderr are each cut at this size; truncated is then true."
+        }
+      ],
+      "output_schema": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": "",
+        "timed_out": false,
+        "truncated": false,
+        "duration_ms": 0,
+        "host": ""
+      },
+      "enabled": true
+    },
+    {
+      "operation": "run_script",
+      "title": "Run Script",
+      "category": "investigation",
+      "annotation": "run_script",
+      "description": "Send a script to an interpreter on the server over stdin. Nothing is written to the server's disk.",
+      "parameters": [
+        {
+          "title": "Interpreter",
+          "name": "interpreter",
+          "type": "select",
+          "required": true,
+          "editable": true,
+          "visible": true,
+          "options": [
+            "bash",
+            "sh",
+            "python3",
+            "powershell"
+          ],
+          "value": "bash"
+        },
+        {
+          "title": "Script",
+          "name": "script",
+          "type": "textarea",
+          "required": true,
+          "editable": true,
+          "visible": true
+        },
+        {
+          "title": "Arguments",
+          "name": "arguments",
+          "type": "textarea",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "tooltip": "One argument per line, or a JSON list; quoted and passed to the script ($1, $2 or sys.argv)."
+        },
+        {
+          "title": "Command Timeout (s)",
+          "name": "command_timeout",
+          "type": "integer",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "tooltip": "Overrides the configuration's Command Timeout for this step."
+        },
+        {
+          "title": "Allowed Exit Codes",
+          "name": "allowed_exit_codes",
+          "type": "text",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "value": "0",
+          "tooltip": "Comma-separated exit codes that count as success, or * for any."
+        },
+        {
+          "title": "Max Output (KB)",
+          "name": "max_output_kb",
+          "type": "integer",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "value": 1024,
+          "tooltip": "stdout and stderr are each cut at this size; truncated is then true."
+        }
+      ],
+      "output_schema": {
+        "exit_code": 0,
+        "stdout": "",
+        "stderr": "",
+        "timed_out": false,
+        "truncated": false,
+        "duration_ms": 0,
+        "host": ""
+      },
+      "enabled": true
+    },
+    {
+      "operation": "upload_file",
+      "title": "Upload File",
+      "category": "remediation",
+      "annotation": "upload_file",
+      "description": "Copy a FortiSOAR attachment or file to the server over SFTP.",
+      "parameters": [
+        {
+          "title": "File",
+          "name": "file",
+          "type": "text",
+          "required": true,
+          "editable": true,
+          "visible": true,
+          "tooltip": "Attachment IRI, file IRI, or an attachment record."
+        },
+        {
+          "title": "Remote Path",
+          "name": "remote_path",
+          "type": "text",
+          "required": true,
+          "editable": true,
+          "visible": true,
+          "placeholder": "/tmp/ or /tmp/name.txt",
+          "tooltip": "A path ending in / keeps the file's own name."
+        },
+        {
+          "title": "Mode",
+          "name": "mode",
+          "type": "text",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "placeholder": "0644",
+          "tooltip": "Octal permissions to set after the copy."
+        }
+      ],
+      "output_schema": {
+        "remote_path": "",
+        "bytes": 0,
+        "host": ""
+      },
+      "enabled": true
+    },
+    {
+      "operation": "download_file",
+      "title": "Download File",
+      "category": "investigation",
+      "annotation": "download_file",
+      "description": "Copy a file from the server over SFTP into a FortiSOAR attachment.",
+      "parameters": [
+        {
+          "title": "Remote Path",
+          "name": "remote_path",
+          "type": "text",
+          "required": true,
+          "editable": true,
+          "visible": true
+        },
+        {
+          "title": "Attachment Name",
+          "name": "attachment_name",
+          "type": "text",
+          "required": false,
+          "editable": true,
+          "visible": true
+        },
+        {
+          "title": "Max Size (MB)",
+          "name": "max_size_mb",
+          "type": "integer",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "value": 100,
+          "tooltip": "Refuse larger files."
+        }
+      ],
+      "output_schema": {
+        "filename": "",
+        "bytes": 0,
+        "attachment": {},
+        "host": ""
+      },
+      "enabled": true
+    },
+    {
+      "operation": "list_directory",
+      "title": "List Directory",
+      "category": "investigation",
+      "annotation": "list_directory",
+      "description": "List a directory on the server over SFTP.",
+      "parameters": [
+        {
+          "title": "Path",
+          "name": "path",
+          "type": "text",
+          "required": false,
+          "editable": true,
+          "visible": true,
+          "value": "."
+        }
+      ],
+      "output_schema": {
+        "path": "",
+        "count": 0,
+        "entries": [
+          {
+            "name": "",
+            "type": "",
+            "size": 0,
+            "mode": "",
+            "modified": 0
+          }
+        ],
+        "host": ""
+      },
+      "enabled": true
+    },
+    {
+      "operation": "get_host_key",
+      "title": "Get Host Key",
+      "category": "investigation",
+      "annotation": "get_host_key",
+      "description": "Sign in and return the server's host key fingerprint, to pin in the configuration.",
+      "parameters": [],
+      "output_schema": {
+        "host": "",
+        "host_key_fingerprint": ""
+      },
+      "enabled": true
+    }
+  ]
+}

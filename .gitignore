@@ -1,0 +1,18 @@
+# Live SOAR test credentials (BASE_URL + API_KEY) — never commit.
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+*.egg-info/
+
+.DS_Store
+
+# CI-only shim: underscore symlink so mypy can name the hyphenated package.
+/generic_http
+tests/.host_key
+tests/.host_key.pub
+dist/

@@ -1,0 +1,28 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check the tag matches info.json
+        run: |
+          want="$(python3 -c 'import json;print(json.load(open("ssh-v2/info.json"))["version"])')"
+          [ "v$want" = "$GITHUB_REF_NAME" ] || { echo "tag $GITHUB_REF_NAME != info.json $want"; exit 1; }
+      - name: Build connector tarball
+        # One dot in the file name: FortiSOAR misreads extra dots as the extension.
+        run: |
+          v="${GITHUB_REF_NAME#v}"
+          tar -czf "ssh-v2-${v//./_}.tgz" --exclude='__pycache__' ssh-v2/
+      - uses: softprops/action-gh-release@v2
+        with:
+          name: "SSH v2 ${{ github.ref_name }}"
+          body_path: ssh-v2/release_notes.md
+          files: "ssh-v2-*.tgz"
