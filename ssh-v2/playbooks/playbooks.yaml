@@ -1,0 +1,679 @@
+# Source of truth for the sample playbook collection shipped with the SSH v2 connector.
+# Build playbooks/playbooks.json from this file:
+#   fsrpb compile playbooks/playbooks.yaml -o playbooks/playbooks.json
+#
+# Every playbook is a use case: it chains several connector operations, makes decisions on
+# what the server returned, and ends with a plain-language "summary" variable an analyst can act
+# on. Commands are fixed and read-only unless the playbook is a gated remediation.
+
+collection: Sample - SSH v2 - 1.0.1
+description: >-
+  Use-case playbooks for the SSH v2 connector. They run a read-only host diagnostic into an
+  alert, remediate a stale lock behind a precheck gate, check a config file against expected
+  lines, collect a log tail as an attachment, stage an attachment on the server and verify it,
+  and check the server's host key before anything else runs.
+visible: true
+
+playbooks:
+
+  # ---------------------------------------------------------------------------
+  # Investigate
+  # ---------------------------------------------------------------------------
+
+  - name: "SSH: Host Diagnostics to Record"
+    description: "Problem: an analyst needs the current health of a server before deciding what to do about an alert. This playbook runs a fixed, read-only set of commands (uptime, disk use of /, available memory, failed systemd units), compares disk use, memory and failed units with the thresholds given at run time, and writes one verdict (OK, WARN or INCOMPLETE) with the numbers. When an alert is given, the verdict is posted as a comment on that alert."
+    tag: "#SSH v2"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "SSH: Host Diagnostics to Record"
+        requires_record: false
+        inputVariables:
+          - {name: record, label: "Alert IRI to comment on (optional)", formType: text}
+          - {name: disk_warn_pct, label: "Disk use warning level in percent (default 85)", formType: integer}
+          - {name: min_free_mem_mb, label: "Minimum available memory in MB (default 512)", formType: integer}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          record: "{{ (vars.input.params.record or '') | trim }}"
+          disk_limit: "{{ (vars.input.params.disk_warn_pct or 85) | int }}"
+          mem_floor: "{{ (vars.input.params.min_free_mem_mb or 512) | int }}"
+        next: Uptime
+
+      - name: Uptime
+        type: connector
+        connector: ssh-v2
+        operation: run_command
+        params:
+          command: uptime
+          allowed_exit_codes: "0"
+          max_output_kb: 16
+        ignore_errors: true
+        next: Disk Usage
+
+      - name: Disk Usage
+        type: connector
+        connector: ssh-v2
+        operation: run_command
+        params:
+          command: df
+          arguments: '["-P", "/"]'
+          allowed_exit_codes: "0"
+          max_output_kb: 16
+        ignore_errors: true
+        next: Memory
+
+      - name: Memory
+        type: connector
+        connector: ssh-v2
+        operation: run_command
+        params:
+          command: free
+          arguments: '["-m"]'
+          allowed_exit_codes: "0"
+          max_output_kb: 16
+        ignore_errors: true
+        next: Failed Units
+
+      - name: Failed Units
+        type: connector
+        connector: ssh-v2
+        operation: run_command
+        params:
+          command: systemctl
+          arguments: '["--failed", "--no-legend", "--plain"]'
+          allowed_exit_codes: "0"
+          max_output_kb: 64
+        ignore_errors: true
+        next: Assess
+
+      - name: Assess
+        type: set_variable
+        vars:
+          host: "{{ vars.steps.Disk_Usage.data.host if vars.steps.Disk_Usage.data is defined else 'configured server' }}"
+          uptime_text: "{{ vars.steps.Uptime.data.stdout | trim if vars.steps.Uptime.data is defined else 'not collected' }}"
+          disk_pct: "{{ vars.steps.Disk_Usage.data.stdout.splitlines()[1].split()[4] | replace('%', '') | int if vars.steps.Disk_Usage.data is defined else -1 }}"
+          mem_avail_mb: "{{ vars.steps.Memory.data.stdout.splitlines()[1].split()[6] | int if vars.steps.Memory.data is defined else -1 }}"
+          failed_units: "{{ vars.steps.Failed_Units.data.stdout.splitlines() | map('trim') | reject('equalto', '') | list | length if vars.steps.Failed_Units.data is defined else -1 }}"
+          collected: "{{ (vars.steps.Uptime.data is defined) + (vars.steps.Disk_Usage.data is defined) + (vars.steps.Memory.data is defined) + (vars.steps.Failed_Units.data is defined) }}"
+        next: Verdict
+
+      - name: Verdict
+        type: decision
+        conditions:
+          - display: incomplete
+            when: "{{ vars.collected < 4 }}"
+            next: Summarise Incomplete
+          - display: warn
+            when: "{{ (vars.disk_pct >= vars.disk_limit) or (vars.mem_avail_mb >= 0 and vars.mem_avail_mb < vars.mem_floor) or (vars.failed_units > 0) }}"
+            next: Summarise Warn
+        default: Summarise OK
+
+      - name: Summarise OK
+        type: set_variable
+        vars:
+          summary: |
+            OK on {{ vars.host }}: disk / at {{ vars.disk_pct }}% (warn at {{ vars.disk_limit }}%), available memory {{ vars.mem_avail_mb }} MB (floor {{ vars.mem_floor }} MB), {{ vars.failed_units }} failed units. Uptime: {{ vars.uptime_text }}
+        next: Has Alert
+
+      - name: Summarise Warn
+        type: set_variable
+        vars:
+          summary: |
+            WARN on {{ vars.host }}: {% if vars.disk_pct >= vars.disk_limit %}disk / at {{ vars.disk_pct }}% (warn at {{ vars.disk_limit }}%). {% endif %}{% if vars.mem_avail_mb >= 0 and vars.mem_avail_mb < vars.mem_floor %}available memory {{ vars.mem_avail_mb }} MB (floor {{ vars.mem_floor }} MB). {% endif %}{% if vars.failed_units > 0 %}{{ vars.failed_units }} failed systemd unit(s), check with systemctl status. {% endif %}Uptime: {{ vars.uptime_text }}
+        next: Has Alert
+
+      - name: Summarise Incomplete
+        type: set_variable
+        vars:
+          summary: |
+            INCOMPLETE diagnostic on {{ vars.host }}: only {{ vars.collected }} of 4 checks returned data (uptime, disk, memory, failed units). Check the connector configuration and the server, then run again. Any values shown are partial: disk {{ vars.disk_pct }}, memory {{ vars.mem_avail_mb }} MB, failed units {{ vars.failed_units }} (-1 means not collected).
+        next: Has Alert
+
+      - name: Has Alert
+        type: decision
+        conditions:
+          - display: alert given
+            when: "{{ vars.record | length > 0 }}"
+            next: Post Summary
+        default: End
+
+      - name: Post Summary
+        type: set_variable
+        vars:
+          posted: "yes"
+        message:
+          content: "{{ vars.summary }}"
+          record: "{{ vars.record }}"
+        next: End
+
+      - name: End
+        type: end
+
+  # ---------------------------------------------------------------------------
+  # Remediate
+  # ---------------------------------------------------------------------------
+
+  - name: "SSH: Remediate Stale Lock With Gate"
+    description: "Problem: a job stays blocked by a lock file left behind by a crashed process. This playbook removes the lock only when every gate passes: the path is a regular file, it is older than the age given at run time, and it is gone after the removal. A fresh lock, a missing file or a removal that did not work is reported and nothing else changes. Only point it at lock files the operator owns."
+    tag: "#SSH v2"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "SSH: Remediate Stale Lock With Gate"
+        requires_record: false
+        inputVariables:
+          - {name: lock_path, label: "Lock file path on the server", formType: text}
+          - {name: max_age_min, label: "Remove only if older than this many minutes (default 60)", formType: integer}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          lock_path: "{{ vars.input.params.lock_path | trim }}"
+          min_age_s: "{{ ((vars.input.params.max_age_min or 60) | int) * 60 }}"
+        next: Precheck
+
+      - name: Precheck
+        type: connector
+        connector: ssh-v2
+        operation: run_script
+        params:
+          interpreter: bash
+          script: |
+            p="$1"
+            if [ ! -f "$p" ]; then
+              echo "STATE=missing"
+              exit 0
+            fi
+            echo "STATE=present"
+            echo "AGE_S=$(( $(date +%s) - $(stat -c %Y -- "$p") ))"
+          arguments: "{{ [vars.lock_path] | tojson }}"
+          allowed_exit_codes: "0"
+          max_output_kb: 16
+        ignore_errors: true
+        next: Is Stale
+
+      - name: Is Stale
+        type: decision
+        conditions:
+          - display: stale enough to remove
+            when: "{{ vars.steps.Precheck.data is defined and vars.steps.Precheck.data is not none and 'AGE_S=' in vars.steps.Precheck.data.stdout and (vars.steps.Precheck.data.stdout.split('AGE_S=')[1].split()[0] | int) >= (vars.min_age_s | int) }}"
+            next: Remove Lock
+        default: Summarise Not Removed
+
+      - name: Remove Lock
+        type: connector
+        connector: ssh-v2
+        operation: run_command
+        params:
+          command: rm
+          arguments: "{{ ['-f', '--', vars.lock_path] | tojson }}"
+          allowed_exit_codes: "0"
+          max_output_kb: 16
+        ignore_errors: true
+        next: Verify Gone
+
+      - name: Verify Gone
+        type: connector
+        connector: ssh-v2
+        operation: run_command
+        params:
+          command: ls
+          arguments: "{{ ['-d', '--', vars.lock_path] | tojson }}"
+          allowed_exit_codes: "0,1,2"
+          max_output_kb: 16
+        ignore_errors: true
+        next: Was Removed
+
+      - name: Was Removed
+        type: decision
+        conditions:
+          - display: verified gone
+            when: "{{ vars.steps.Verify_Gone.data is defined and vars.steps.Verify_Gone.data is not none and vars.steps.Verify_Gone.data.exit_code != 0 }}"
+            next: Summarise Removed
+        default: Summarise Failed
+
+      - name: Summarise Removed
+        type: set_variable
+        vars:
+          summary: |
+            REMOVED: stale lock {{ vars.lock_path }} on {{ vars.steps.Precheck.data.host }} (it was {{ (vars.steps.Precheck.data.stdout.split('AGE_S=')[1].split()[0] | int) // 60 }} minutes old). Verified: the path no longer exists.
+        next: End
+
+      - name: Summarise Failed
+        type: set_variable
+        vars:
+          summary: |
+            NOT VERIFIED: {{ vars.lock_path }} still exists after the removal, or the removal could not run. Check the file permissions and whether a process still holds the file. rm said: {{ vars.steps.Remove_Lock.data.stderr if vars.steps.Remove_Lock.data is defined else 'rm did not run (see the step error)' }}
+        next: End
+
+      - name: Summarise Not Removed
+        type: set_variable
+        vars:
+          summary: |
+            NOT REMOVED: {{ vars.lock_path }} {% if vars.steps.Precheck.data is not defined %}could not be checked over SSH. Nothing changed.{% elif 'STATE=missing' in vars.steps.Precheck.data.stdout %}is not a regular file (missing). Nothing to do.{% else %}is younger than {{ (vars.min_age_s | int) // 60 }} minutes, so it may still belong to a live job. Nothing changed.{% endif %}
+        next: End
+
+      - name: End
+        type: end
+
+  # ---------------------------------------------------------------------------
+  # Check
+  # ---------------------------------------------------------------------------
+
+  - name: "SSH: Config Drift Check"
+    description: "Problem: a server's configuration file must still contain the lines the change policy requires. This playbook downloads the file as an attachment (kept as evidence), then checks every expected line on the server with an exact-line grep in one script run. The summary names every missing line, or says the file matched, or says why it could not be checked."
+    tag: "#SSH v2"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "SSH: Config Drift Check"
+        requires_record: false
+        inputVariables:
+          - {name: config_path, label: "Config file path on the server", formType: text}
+          - {name: expected_lines, label: "Lines that must be present, one per line", formType: textarea}
+          - {name: attachment_name, label: "Attachment name for the copy (optional)", formType: text}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          config_path: "{{ vars.input.params.config_path | trim }}"
+          attach_name: "{{ vars.input.params.attachment_name or ('drift-' ~ (vars.input.params.config_path | trim).split('/')[-1]) }}"
+        next: Fetch Config
+
+      - name: Fetch Config
+        type: connector
+        connector: ssh-v2
+        operation: download_file
+        params:
+          remote_path: "{{ vars.config_path }}"
+          attachment_name: "{{ vars.attach_name }}"
+          max_size_mb: 1
+        mock_result:
+          data: {filename: mock.conf, bytes: 1, host: mock-host, attachment: {}}
+        ignore_errors: true
+        next: Fetch Worked
+
+      - name: Fetch Worked
+        type: decision
+        conditions:
+          - display: config fetched
+            when: "{{ vars.steps.Fetch_Config.data is defined and vars.steps.Fetch_Config.data is not none }}"
+            next: Any Lines
+        default: Summarise Unreadable
+
+      - name: Any Lines
+        type: decision
+        conditions:
+          - display: expected lines given
+            when: "{{ (vars.input.params.expected_lines or '') | trim | length > 0 }}"
+            next: Check Lines
+        default: Summarise No Lines
+
+      - name: Check Lines
+        type: connector
+        connector: ssh-v2
+        operation: run_script
+        params:
+          interpreter: bash
+          script: |
+            p="$1"
+            for line in {% for l in vars.input.params.expected_lines.splitlines() | map('trim') | reject('equalto', '') %}'{{ l | replace("'", "'\\''") }}' {% endfor %}; do
+              grep -F -x -q -e "$line" -- "$p"
+              rc=$?
+              if [ "$rc" -eq 0 ]; then
+                printf 'PRESENT\t%s\n' "$line"
+              elif [ "$rc" -eq 1 ]; then
+                printf 'MISSING\t%s\n' "$line"
+              else
+                printf 'ERROR\t%s\n' "$line"
+              fi
+            done
+          arguments: "{{ [vars.config_path] | tojson }}"
+          allowed_exit_codes: "0"
+          max_output_kb: 64
+        ignore_errors: true
+        next: Check Drift
+
+      - name: Check Drift
+        type: decision
+        conditions:
+          - display: not checked
+            when: "{{ vars.steps.Check_Lines.data is not defined or vars.steps.Check_Lines.data is none }}"
+            next: Summarise Unchecked
+          - display: drift
+            when: "{{ 'MISSING\t' in vars.steps.Check_Lines.data.stdout }}"
+            next: Summarise Drift
+          - display: unchecked lines
+            when: "{{ 'ERROR\t' in vars.steps.Check_Lines.data.stdout }}"
+            next: Summarise Unchecked
+        default: Summarise Match
+
+      - name: Summarise Drift
+        type: set_variable
+        vars:
+          summary: |
+            {%- set ns = namespace(missing=[], checked=0) -%}
+            {%- for row in vars.steps.Check_Lines.data.stdout.splitlines() -%}
+            {%- if row.startswith('MISSING\t') -%}
+            {%- set ns.missing = ns.missing + [row.split('\t', 1)[1]] -%}
+            {%- set ns.checked = ns.checked + 1 -%}
+            {%- elif row.startswith('PRESENT\t') -%}
+            {%- set ns.checked = ns.checked + 1 -%}
+            {%- endif -%}
+            {%- endfor -%}
+            DRIFT on {{ vars.steps.Fetch_Config.data.host }} ({{ vars.config_path }}): {{ ns.missing | length }} of {{ ns.checked }} expected lines are missing. Missing: {{ ns.missing | join(' | ') }}. The copy of the file is attached as {{ vars.attach_name }}.
+        next: End
+
+      - name: Summarise Match
+        type: set_variable
+        vars:
+          summary: |
+            {%- set ns = namespace(checked=0) -%}
+            {%- for row in vars.steps.Check_Lines.data.stdout.splitlines() -%}
+            {%- if row.startswith('PRESENT\t') -%}
+            {%- set ns.checked = ns.checked + 1 -%}
+            {%- endif -%}
+            {%- endfor -%}
+            MATCH on {{ vars.steps.Fetch_Config.data.host }} ({{ vars.config_path }}): all {{ ns.checked }} expected lines are present. The copy of the file is attached as {{ vars.attach_name }}.
+        next: End
+
+      - name: Summarise Unchecked
+        type: set_variable
+        vars:
+          summary: |
+            NOT FULLY CHECKED on {{ vars.steps.Fetch_Config.data.host }} ({{ vars.config_path }}): the line check did not finish cleanly for every expected line, so this file must not be treated as matching. The copy of the file is attached as {{ vars.attach_name }}.
+        next: End
+
+      - name: Summarise No Lines
+        type: set_variable
+        vars:
+          summary: |
+            NOTHING TO CHECK: no expected lines were given for {{ vars.config_path }}. The copy of the file is attached as {{ vars.attach_name }}.
+        next: End
+
+      - name: Summarise Unreadable
+        type: set_variable
+        vars:
+          summary: |
+            NOT CHECKED: {{ vars.config_path }} could not be downloaded from the server (missing, unreadable or over 1 MB). There is no drift result.
+        next: End
+
+      - name: End
+        type: end
+
+  # ---------------------------------------------------------------------------
+  # Collect
+  # ---------------------------------------------------------------------------
+
+  - name: "SSH: Collect Newest Log as Attachment"
+    description: "Problem: an investigation needs the latest application log from a server, not a guess at its name. This playbook lists the log directory, picks the newest .log file by modification time, reads its last lines into the summary and downloads the whole file as an attachment on the alert. It reports when no log file is there or the download fails."
+    tag: "#SSH v2"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "SSH: Collect Newest Log as Attachment"
+        requires_record: false
+        inputVariables:
+          - {name: log_dir, label: "Log directory on the server", formType: text}
+          - {name: tail_lines, label: "Lines to show in the summary (default 20)", formType: integer}
+          - {name: max_size_mb, label: "Largest log to download in MB (default 50)", formType: integer}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          log_dir: "{{ (vars.input.params.log_dir | trim).rstrip('/') }}"
+          tail_n: "{{ (vars.input.params.tail_lines or 20) | int }}"
+          size_mb: "{{ (vars.input.params.max_size_mb or 50) | int }}"
+        next: List Logs
+
+      - name: List Logs
+        type: connector
+        connector: ssh-v2
+        operation: list_directory
+        params:
+          path: "{{ vars.log_dir }}"
+        ignore_errors: true
+        next: Choose Newest
+
+      - name: Choose Newest
+        type: set_variable
+        vars:
+          newest: |
+            {%- set ns = namespace(name='', mtime=-1) -%}
+            {%- for e in vars.steps.List_Logs.data.entries -%}
+            {%- if e.type == 'file' and e.name.endswith('.log') and e.modified > ns.mtime -%}
+            {%- set ns.name = e.name -%}
+            {%- set ns.mtime = e.modified -%}
+            {%- endif -%}
+            {%- endfor -%}
+            {{ ns.name }}
+        next: Log Available
+
+      - name: Log Available
+        type: decision
+        conditions:
+          - display: log found
+            when: "{{ (vars.newest | trim) | length > 0 }}"
+            next: Tail Log
+        default: Summarise No Log
+
+      - name: Tail Log
+        type: connector
+        connector: ssh-v2
+        operation: run_command
+        params:
+          command: tail
+          arguments: "{{ ['-n', vars.tail_n | string, '--', vars.log_dir ~ '/' ~ (vars.newest | trim)] | tojson }}"
+          allowed_exit_codes: "0"
+          max_output_kb: 64
+        ignore_errors: true
+        next: Fetch Log
+
+      - name: Fetch Log
+        type: connector
+        connector: ssh-v2
+        operation: download_file
+        mock_result:
+          data: {filename: mock.log, bytes: 1, host: mock-host, attachment: {}}
+        params:
+          remote_path: "{{ vars.log_dir ~ '/' ~ (vars.newest | trim) }}"
+          attachment_name: "{{ vars.newest | trim }}"
+          max_size_mb: "{{ vars.size_mb }}"
+        ignore_errors: true
+        next: Fetch Worked
+
+      - name: Fetch Worked
+        type: decision
+        conditions:
+          - display: log fetched
+            when: "{{ vars.steps.Fetch_Log.data is defined and vars.steps.Fetch_Log.data is not none }}"
+            next: Summarise Collected
+        default: Summarise Not Collected
+
+      - name: Summarise Collected
+        type: set_variable
+        vars:
+          summary: |
+            COLLECTED: {{ vars.newest | trim }} ({{ vars.steps.Fetch_Log.data.bytes }} bytes, newest of {{ vars.steps.List_Logs.data.count }} entries in {{ vars.log_dir }} on {{ vars.steps.Fetch_Log.data.host }}), saved as an attachment. Last {{ vars.tail_n }} lines:
+            {{ vars.steps.Tail_Log.data.stdout | trim if vars.steps.Tail_Log.data is defined else 'tail did not run; see the step error' }}
+        next: End
+
+      - name: Summarise Not Collected
+        type: set_variable
+        vars:
+          summary: |
+            NOT COLLECTED: {{ vars.newest | trim }} in {{ vars.log_dir }} could not be downloaded (over {{ vars.size_mb }} MB, unreadable, or the connection failed). Check the path and the size limit.
+        next: End
+
+      - name: Summarise No Log
+        type: set_variable
+        vars:
+          summary: |
+            NOTHING COLLECTED: no .log file was found in {{ vars.log_dir }}{% if vars.steps.List_Logs.data is not defined %} (the directory could not be listed over SSH){% else %} ({{ vars.steps.List_Logs.data.count }} entries listed){% endif %}.
+        next: End
+
+      - name: End
+        type: end
+
+  # ---------------------------------------------------------------------------
+  # Move files
+  # ---------------------------------------------------------------------------
+
+  - name: "SSH: Stage Attachment on Server and Verify"
+    description: "Problem: a tool on the server needs a file that an analyst already has as a FortiSOAR attachment, and the copy must be complete and have the right permissions. This playbook uploads the attachment to the path given, then reads the size and mode back over SSH and compares them with the attachment's size and the requested mode."
+    tag: "#SSH v2"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "SSH: Stage Attachment on Server and Verify"
+        requires_record: false
+        inputVariables:
+          - {name: attachment, label: "Attachment IRI", formType: text}
+          - {name: remote_path, label: "Destination path on the server", formType: text}
+          - {name: mode, label: "Octal permissions (default 0644)", formType: text}
+        next: Prepare
+
+      - name: Prepare
+        type: set_variable
+        vars:
+          remote_path: "{{ vars.input.params.remote_path | trim }}"
+          mode_req: "{{ (vars.input.params.mode or '0644') | trim }}"
+        next: Upload
+
+      - name: Upload
+        type: connector
+        connector: ssh-v2
+        operation: upload_file
+        params:
+          file: "{{ vars.input.params.attachment | trim }}"
+          remote_path: "{{ vars.remote_path }}"
+          mode: "{{ vars.mode_req }}"
+        ignore_errors: true
+        next: Upload Worked
+
+      - name: Upload Worked
+        type: decision
+        conditions:
+          - display: uploaded
+            when: "{{ vars.steps.Upload.data is defined and vars.steps.Upload.data is not none }}"
+            next: Measure
+        default: Summarise Upload Failed
+
+      - name: Measure
+        type: connector
+        connector: ssh-v2
+        operation: run_command
+        params:
+          command: stat
+          arguments: "{{ ['-c', '%s %a', '--', vars.remote_path] | tojson }}"
+          allowed_exit_codes: "0"
+          max_output_kb: 16
+        ignore_errors: true
+        next: Size Mode Check
+
+      - name: Size Mode Check
+        type: decision
+        conditions:
+          - display: size and mode match
+            when: "{{ vars.steps.Measure.data is defined and vars.steps.Measure.data is not none and (vars.steps.Measure.data.stdout.split()[0] | int) == (vars.steps.Upload.data.bytes | int) and vars.steps.Measure.data.stdout.split()[1] == vars.mode_req.lstrip('0') }}"
+            next: Summarise Verified
+        default: Summarise Mismatch
+
+      - name: Summarise Verified
+        type: set_variable
+        vars:
+          summary: |
+            STAGED on {{ vars.steps.Upload.data.host }}: {{ vars.remote_path }} is {{ vars.steps.Upload.data.bytes }} bytes with mode {{ vars.mode_req }}, the same size as the attachment and the requested permissions.
+        next: End
+
+      - name: Summarise Mismatch
+        type: set_variable
+        vars:
+          summary: |
+            STAGED BUT NOT VERIFIED: {{ vars.remote_path }} was uploaded, but the read-back {{ 'did not run' if vars.steps.Measure.data is not defined else ('shows ' ~ vars.steps.Measure.data.stdout | trim) }} does not match the attachment size {{ vars.steps.Upload.data.bytes }} and mode {{ vars.mode_req }}. Do not use the file until this is checked.
+        next: End
+
+      - name: Summarise Upload Failed
+        type: set_variable
+        vars:
+          summary: |
+            NOT STAGED: the upload of the attachment to {{ vars.remote_path }} failed. Check that the attachment still has a file, that the path's folder exists and that the account can write there.
+        next: End
+
+      - name: End
+        type: end
+
+  # ---------------------------------------------------------------------------
+  # Trust
+  # ---------------------------------------------------------------------------
+
+  - name: "SSH: Verify Host Key Identity"
+    description: "Problem: a server was rebuilt or its address changed, and a playbook is about to run commands on whatever answers. This playbook signs in, reads the server's host key fingerprint and compares it with the fingerprint the analyst expects. It reports a match, a changed key, or that the server could not be reached, so nothing else runs on an unknown host."
+    tag: "#SSH v2"
+    steps:
+      - name: Start
+        type: start
+        module: alerts
+        button_label: "SSH: Verify Host Key Identity"
+        requires_record: false
+        inputVariables:
+          - {name: expected_fingerprint, label: "Expected SHA256 fingerprint (as ssh-keygen -lf prints it)", formType: text}
+        next: Read Key
+
+      - name: Read Key
+        type: connector
+        connector: ssh-v2
+        operation: get_host_key
+        ignore_errors: true
+        next: Host Reachable
+
+      - name: Host Reachable
+        type: decision
+        conditions:
+          - display: key read
+            when: "{{ vars.steps.Read_Key.data is defined and vars.steps.Read_Key.data is not none }}"
+            next: Compare Fingerprint
+        default: Summarise Unreachable
+
+      - name: Compare Fingerprint
+        type: decision
+        conditions:
+          - display: fingerprint matches
+            when: "{{ vars.steps.Read_Key.data.host_key_fingerprint == (vars.input.params.expected_fingerprint | trim) }}"
+            next: Summarise Match
+        default: Summarise Changed
+
+      - name: Summarise Match
+        type: set_variable
+        vars:
+          summary: |
+            TRUSTED: {{ vars.steps.Read_Key.data.host }} presents host key {{ vars.steps.Read_Key.data.host_key_fingerprint }}, the expected fingerprint.
+        next: End
+
+      - name: Summarise Changed
+        type: set_variable
+        vars:
+          summary: |
+            UNTRUSTED: {{ vars.steps.Read_Key.data.host }} presents host key {{ vars.steps.Read_Key.data.host_key_fingerprint }}, which is NOT the expected fingerprint. The server was rebuilt, the address moved or something else answers. Do not run commands here until this is explained.
+        next: End
+
+      - name: Summarise Unreachable
+        type: set_variable
+        vars:
+          summary: |
+            UNKNOWN: the host key could not be read (no sign-in, or the server did not answer). Nothing was trusted or run.
+        next: End
+
+      - name: End
+        type: end

@@ -1,3 +1,16 @@
+#### 1.0.1
+
+##### What's Changed
+
+- **Sample use-case playbooks** ("Sample - SSH v2 - 1.0.1"), each chaining several operations and ending in a summary an analyst can act on:
+  - Host diagnostics into an alert: uptime, disk, memory and failed units, with a verdict and an optional comment on the alert.
+  - Stale lock remediation: a run_script precheck, removal only when the lock is old enough, and a read-back that the path is gone.
+  - Config drift check: the file is downloaded as an attachment, then each expected line is checked with one exact-line grep.
+  - Newest log collection: list the directory, pick the newest .log file, show its last lines and attach the whole file.
+  - Attachment staging: upload an attachment to the server, then verify size and mode over SSH.
+  - Host key identity check: read the server's key and compare it with the expected fingerprint before anything else runs.
+- Live end-to-end harness for the collection (tests/live/use_cases_e2e.py), run against a FortiSOAR 8.0.1 box.
+
 #### 1.0.0
 
 ##### What's Changed

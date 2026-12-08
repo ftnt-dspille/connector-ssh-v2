@@ -1,0 +1,2685 @@
+{
+  "type": "workflow_collections",
+  "macros": [],
+  "exported_tags": [],
+  "data": [
+    {
+      "@type": "WorkflowCollection",
+      "name": "Sample - SSH v2 - 1.0.1",
+      "description": "Use-case playbooks for the SSH v2 connector. They run a read-only host diagnostic into an alert, remediate a stale lock behind a precheck gate, check a config file against expected lines, collect a log tail as an attachment, stage an attachment on the server and verify it, and check the server's host key before anything else runs.",
+      "visible": true,
+      "image": null,
+      "uuid": "4e7adcb6-d2fe-5c44-a927-1c9503e2c92f",
+      "recordTags": [],
+      "workflows": [
+        {
+          "@type": "Workflow",
+          "name": "SSH: Host Diagnostics to Record",
+          "aliasName": null,
+          "tag": "#SSH v2",
+          "recordTags": [],
+          "description": "Problem: an analyst needs the current health of a server before deciding what to do about an alert. This playbook runs a fixed, read-only set of commands (uptime, disk use of /, available memory, failed systemd units), compares disk use, memory and failed units with the thresholds given at run time, and writes one verdict (OK, WARN or INCOMPLETE) with the numbers. When an alert is given, the verdict is posted as a comment on that alert.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796688238,
+          "collection": "/api/3/workflow_collections/4e7adcb6-d2fe-5c44-a927-1c9503e2c92f",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/b8a26144-053f-55ee-a622-b49f9e68369c",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "record",
+                    "label": "Alert IRI to comment on (optional)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "disk_warn_pct",
+                    "label": "Disk use warning level in percent (default 85)",
+                    "formType": "integer",
+                    "dataType": "integer",
+                    "type": "integer"
+                  },
+                  {
+                    "name": "min_free_mem_mb",
+                    "label": "Minimum available memory in MB (default 512)",
+                    "formType": "integer",
+                    "dataType": "integer",
+                    "type": "integer"
+                  }
+                ],
+                "title": "SSH: Host Diagnostics to Record",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "3af5c912-886c-5e20-a3a1-aed21b8967b8",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "record": "{{vars.request.data[\"record\"]}}",
+                      "disk_warn_pct": "{{vars.request.data[\"disk_warn_pct\"]}}",
+                      "min_free_mem_mb": "{{vars.request.data[\"min_free_mem_mb\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "b8a26144-053f-55ee-a622-b49f9e68369c"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "record": "{{ (vars.input.params.record or '') | trim }}",
+                "disk_limit": "{{ (vars.input.params.disk_warn_pct or 85) | int }}",
+                "mem_floor": "{{ (vars.input.params.min_free_mem_mb or 512) | int }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "36688b47-2423-5548-889c-26b363e4f638"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Uptime",
+              "description": null,
+              "arguments": {
+                "connector": "ssh-v2",
+                "operation": "run_command",
+                "params": {
+                  "command": "uptime",
+                  "allowed_exit_codes": "0",
+                  "max_output_kb": 16
+                },
+                "ignore_errors": true,
+                "version": "1.0.1",
+                "name": "SSH v2",
+                "operationTitle": "Run Command",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "b6cbb461-157a-55ed-9577-4b0d13db96fb"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Disk Usage",
+              "description": null,
+              "arguments": {
+                "connector": "ssh-v2",
+                "operation": "run_command",
+                "params": {
+                  "command": "df",
+                  "arguments": "[\"-P\", \"/\"]",
+                  "allowed_exit_codes": "0",
+                  "max_output_kb": 16
+                },
+                "ignore_errors": true,
+                "version": "1.0.1",
+                "name": "SSH v2",
+                "operationTitle": "Run Command",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "9438127b-5423-59ab-8bc8-4589375cd70f"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Memory",
+              "description": null,
+              "arguments": {
+                "connector": "ssh-v2",
+                "operation": "run_command",
+                "params": {
+                  "command": "free",
+                  "arguments": "[\"-m\"]",
+                  "allowed_exit_codes": "0",
+                  "max_output_kb": 16
+                },
+                "ignore_errors": true,
+                "version": "1.0.1",
+                "name": "SSH v2",
+                "operationTitle": "Run Command",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "1c2602bb-2269-56ba-916d-41ae002d56d4"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Failed Units",
+              "description": null,
+              "arguments": {
+                "connector": "ssh-v2",
+                "operation": "run_command",
+                "params": {
+                  "command": "systemctl",
+                  "arguments": "[\"--failed\", \"--no-legend\", \"--plain\"]",
+                  "allowed_exit_codes": "0",
+                  "max_output_kb": 64
+                },
+                "ignore_errors": true,
+                "version": "1.0.1",
+                "name": "SSH v2",
+                "operationTitle": "Run Command",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "6b1f9c88-7038-598c-8b68-9bf828edcb76"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Assess",
+              "description": null,
+              "arguments": {
+                "host": "{{ vars.steps.Disk_Usage.data.host if vars.steps.Disk_Usage.data is defined else 'configured server' }}",
+                "uptime_text": "{{ vars.steps.Uptime.data.stdout | trim if vars.steps.Uptime.data is defined else 'not collected' }}",
+                "disk_pct": "{{ vars.steps.Disk_Usage.data.stdout.splitlines()[1].split()[4] | replace('%', '') | int if vars.steps.Disk_Usage.data is defined else -1 }}",
+                "mem_avail_mb": "{{ vars.steps.Memory.data.stdout.splitlines()[1].split()[6] | int if vars.steps.Memory.data is defined else -1 }}",
+                "failed_units": "{{ vars.steps.Failed_Units.data.stdout.splitlines() | map('trim') | reject('equalto', '') | list | length if vars.steps.Failed_Units.data is defined else -1 }}",
+                "collected": "{{ (vars.steps.Uptime.data is defined) + (vars.steps.Disk_Usage.data is defined) + (vars.steps.Memory.data is defined) + (vars.steps.Failed_Units.data is defined) }}"
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "f64c3eeb-9287-5360-9ee6-b904cf519ee8"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Verdict",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "incomplete",
+                    "condition": "{{ vars.collected < 4 }}",
+                    "step_iri": "/api/3/workflow_steps/520ea9e4-4b29-5766-953b-5a63697e0e9e",
+                    "step_name": "Summarise Incomplete"
+                  },
+                  {
+                    "option": "warn",
+                    "condition": "{{ (vars.disk_pct >= vars.disk_limit) or (vars.mem_avail_mb >= 0 and vars.mem_avail_mb < vars.mem_floor) or (vars.failed_units > 0) }}",
+                    "step_iri": "/api/3/workflow_steps/b260eb1b-9b5b-515d-af20-f2ebddf0caf8",
+                    "step_name": "Summarise Warn"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/8c612bff-034f-553d-a6d0-67027d4b7cd6",
+                    "step_name": "Summarise OK"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "1030",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "cebc2099-a9fb-5df6-b663-0919d8a196db"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise OK",
+              "description": null,
+              "arguments": {
+                "summary": "OK on {{ vars.host }}: disk / at {{ vars.disk_pct }}% (warn at {{ vars.disk_limit }}%), available memory {{ vars.mem_avail_mb }} MB (floor {{ vars.mem_floor }} MB), {{ vars.failed_units }} failed units. Uptime: {{ vars.uptime_text }}\n"
+              },
+              "status": null,
+              "top": "1160",
+              "left": "880",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "8c612bff-034f-553d-a6d0-67027d4b7cd6"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Warn",
+              "description": null,
+              "arguments": {
+                "summary": "WARN on {{ vars.host }}: {% if vars.disk_pct >= vars.disk_limit %}disk / at {{ vars.disk_pct }}% (warn at {{ vars.disk_limit }}%). {% endif %}{% if vars.mem_avail_mb >= 0 and vars.mem_avail_mb < vars.mem_floor %}available memory {{ vars.mem_avail_mb }} MB (floor {{ vars.mem_floor }} MB). {% endif %}{% if vars.failed_units > 0 %}{{ vars.failed_units }} failed systemd unit(s), check with systemctl status. {% endif %}Uptime: {{ vars.uptime_text }}\n"
+              },
+              "status": null,
+              "top": "1160",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "b260eb1b-9b5b-515d-af20-f2ebddf0caf8"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Incomplete",
+              "description": null,
+              "arguments": {
+                "summary": "INCOMPLETE diagnostic on {{ vars.host }}: only {{ vars.collected }} of 4 checks returned data (uptime, disk, memory, failed units). Check the connector configuration and the server, then run again. Any values shown are partial: disk {{ vars.disk_pct }}, memory {{ vars.mem_avail_mb }} MB, failed units {{ vars.failed_units }} (-1 means not collected).\n"
+              },
+              "status": null,
+              "top": "1160",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "520ea9e4-4b29-5766-953b-5a63697e0e9e"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Has Alert",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "alert given",
+                    "condition": "{{ vars.record | length > 0 }}",
+                    "step_iri": "/api/3/workflow_steps/aa4d21e3-63aa-5c9f-b362-f4178233ebf4",
+                    "step_name": "Post Summary"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/1dc614e4-6330-512a-9729-75c799a0c1e3",
+                    "step_name": "End"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "1290",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "b07173cf-9029-5a63-8a69-a75ecdf299fa"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Post Summary",
+              "description": null,
+              "arguments": {
+                "posted": "yes",
+                "message": {
+                  "tags": [],
+                  "type": "/api/3/picklists/ff599189-3eeb-4c86-acb0-a7915e85ac3b",
+                  "thread": false,
+                  "content": "<p>{{ vars.summary }}</p>",
+                  "records": "{{ vars.record }}"
+                }
+              },
+              "status": null,
+              "top": "1420",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "aa4d21e3-63aa-5c9f-b362-f4178233ebf4"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1550",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "1dc614e4-6330-512a-9729-75c799a0c1e3"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/36688b47-2423-5548-889c-26b363e4f638",
+              "sourceStep": "/api/3/workflow_steps/b8a26144-053f-55ee-a622-b49f9e68369c",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "38a351fa-33bc-50d0-a488-ab5eb62f08de"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> Uptime",
+              "targetStep": "/api/3/workflow_steps/b6cbb461-157a-55ed-9577-4b0d13db96fb",
+              "sourceStep": "/api/3/workflow_steps/36688b47-2423-5548-889c-26b363e4f638",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "8c79d8fe-baf4-57be-8522-38b14dd8d4e2"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Uptime -> Disk Usage",
+              "targetStep": "/api/3/workflow_steps/9438127b-5423-59ab-8bc8-4589375cd70f",
+              "sourceStep": "/api/3/workflow_steps/b6cbb461-157a-55ed-9577-4b0d13db96fb",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "aed4403d-2705-58c3-8f71-a88927d0b0cd"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Disk Usage -> Memory",
+              "targetStep": "/api/3/workflow_steps/1c2602bb-2269-56ba-916d-41ae002d56d4",
+              "sourceStep": "/api/3/workflow_steps/9438127b-5423-59ab-8bc8-4589375cd70f",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "1278b558-8e8b-56f7-be2c-59c47ab8557b"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Memory -> Failed Units",
+              "targetStep": "/api/3/workflow_steps/6b1f9c88-7038-598c-8b68-9bf828edcb76",
+              "sourceStep": "/api/3/workflow_steps/1c2602bb-2269-56ba-916d-41ae002d56d4",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "50f1a642-9251-59f1-929d-a02b94cabcac"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Failed Units -> Assess",
+              "targetStep": "/api/3/workflow_steps/f64c3eeb-9287-5360-9ee6-b904cf519ee8",
+              "sourceStep": "/api/3/workflow_steps/6b1f9c88-7038-598c-8b68-9bf828edcb76",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "914ad301-3cc2-5e73-8010-d51731e02d31"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Assess -> Verdict",
+              "targetStep": "/api/3/workflow_steps/cebc2099-a9fb-5df6-b663-0919d8a196db",
+              "sourceStep": "/api/3/workflow_steps/f64c3eeb-9287-5360-9ee6-b904cf519ee8",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "2d64e1d6-f32c-5f04-b17b-688330ebfb65"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Verdict -> Summarise Incomplete",
+              "targetStep": "/api/3/workflow_steps/520ea9e4-4b29-5766-953b-5a63697e0e9e",
+              "sourceStep": "/api/3/workflow_steps/cebc2099-a9fb-5df6-b663-0919d8a196db",
+              "label": "incomplete",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "739503b9-e287-55b7-9bf3-3ea80ed3e03c"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Verdict -> Summarise Warn",
+              "targetStep": "/api/3/workflow_steps/b260eb1b-9b5b-515d-af20-f2ebddf0caf8",
+              "sourceStep": "/api/3/workflow_steps/cebc2099-a9fb-5df6-b663-0919d8a196db",
+              "label": "warn",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "ad146b72-711f-5141-ba13-24466c2b8bcb"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Verdict -> Summarise OK",
+              "targetStep": "/api/3/workflow_steps/8c612bff-034f-553d-a6d0-67027d4b7cd6",
+              "sourceStep": "/api/3/workflow_steps/cebc2099-a9fb-5df6-b663-0919d8a196db",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "2b65f61e-a128-567a-a3d1-f8649b59c483"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise OK -> Has Alert",
+              "targetStep": "/api/3/workflow_steps/b07173cf-9029-5a63-8a69-a75ecdf299fa",
+              "sourceStep": "/api/3/workflow_steps/8c612bff-034f-553d-a6d0-67027d4b7cd6",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "d0482790-50b9-591f-84c0-12ac626da1a2"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Warn -> Has Alert",
+              "targetStep": "/api/3/workflow_steps/b07173cf-9029-5a63-8a69-a75ecdf299fa",
+              "sourceStep": "/api/3/workflow_steps/b260eb1b-9b5b-515d-af20-f2ebddf0caf8",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "7603e242-a026-54a3-a386-a3e1e2105397"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Incomplete -> Has Alert",
+              "targetStep": "/api/3/workflow_steps/b07173cf-9029-5a63-8a69-a75ecdf299fa",
+              "sourceStep": "/api/3/workflow_steps/520ea9e4-4b29-5766-953b-5a63697e0e9e",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "10748120-de34-57f4-a375-3c5929c544e8"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Has Alert -> Post Summary",
+              "targetStep": "/api/3/workflow_steps/aa4d21e3-63aa-5c9f-b362-f4178233ebf4",
+              "sourceStep": "/api/3/workflow_steps/b07173cf-9029-5a63-8a69-a75ecdf299fa",
+              "label": "alert given",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "9875b6cf-0ab8-5d51-8b0d-b0d893302506"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Has Alert -> End",
+              "targetStep": "/api/3/workflow_steps/1dc614e4-6330-512a-9729-75c799a0c1e3",
+              "sourceStep": "/api/3/workflow_steps/b07173cf-9029-5a63-8a69-a75ecdf299fa",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "dda1ff6e-1d08-5cc4-9dc2-d9086c59cf17"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Post Summary -> End",
+              "targetStep": "/api/3/workflow_steps/1dc614e4-6330-512a-9729-75c799a0c1e3",
+              "sourceStep": "/api/3/workflow_steps/aa4d21e3-63aa-5c9f-b362-f4178233ebf4",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "62d3b9a4-1626-5ba1-afe9-c4f0ebd46b36"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "1f5d56ed-b858-5611-b00a-ec17e0f5c6ef",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "SSH: Remediate Stale Lock With Gate",
+          "aliasName": null,
+          "tag": "#SSH v2",
+          "recordTags": [],
+          "description": "Problem: a job stays blocked by a lock file left behind by a crashed process. This playbook removes the lock only when every gate passes: the path is a regular file, it is older than the age given at run time, and it is gone after the removal. A fresh lock, a missing file or a removal that did not work is reported and nothing else changes. Only point it at lock files the operator owns.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796688238,
+          "collection": "/api/3/workflow_collections/4e7adcb6-d2fe-5c44-a927-1c9503e2c92f",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/9eadf828-e174-5275-910f-e20bbb911801",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "lock_path",
+                    "label": "Lock file path on the server",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "max_age_min",
+                    "label": "Remove only if older than this many minutes (default 60)",
+                    "formType": "integer",
+                    "dataType": "integer",
+                    "type": "integer"
+                  }
+                ],
+                "title": "SSH: Remediate Stale Lock With Gate",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "98c0924d-1f5c-5eb6-a691-a592106aab9b",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "lock_path": "{{vars.request.data[\"lock_path\"]}}",
+                      "max_age_min": "{{vars.request.data[\"max_age_min\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "9eadf828-e174-5275-910f-e20bbb911801"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "lock_path": "{{ vars.input.params.lock_path | trim }}",
+                "min_age_s": "{{ ((vars.input.params.max_age_min or 60) | int) * 60 }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "1abd3a22-2e46-5a0b-a4e4-f2502fa713fc"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Precheck",
+              "description": null,
+              "arguments": {
+                "connector": "ssh-v2",
+                "operation": "run_script",
+                "params": {
+                  "interpreter": "bash",
+                  "script": "p=\"$1\"\nif [ ! -f \"$p\" ]; then\n  echo \"STATE=missing\"\n  exit 0\nfi\necho \"STATE=present\"\necho \"AGE_S=$(( $(date +%s) - $(stat -c %Y -- \"$p\") ))\"\n",
+                  "arguments": "{{ [vars.lock_path] | tojson }}",
+                  "allowed_exit_codes": "0",
+                  "max_output_kb": 16
+                },
+                "ignore_errors": true,
+                "version": "1.0.1",
+                "name": "SSH v2",
+                "operationTitle": "Run Script",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "1d978746-e971-5e1e-9bf7-53940a7728ac"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Is Stale",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "stale enough to remove",
+                    "condition": "{{ vars.steps.Precheck.data is defined and vars.steps.Precheck.data is not none and 'AGE_S=' in vars.steps.Precheck.data.stdout and (vars.steps.Precheck.data.stdout.split('AGE_S=')[1].split()[0] | int) >= (vars.min_age_s | int) }}",
+                    "step_iri": "/api/3/workflow_steps/a22fe47d-b4e3-5707-8446-99fa0846e4bd",
+                    "step_name": "Remove Lock"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/d68ce39f-8a68-50f1-8598-fcf452c4fa6f",
+                    "step_name": "Summarise Not Removed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "d2ed9fc0-a970-5e79-a7fc-d8deb8cb6ca3"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Remove Lock",
+              "description": null,
+              "arguments": {
+                "connector": "ssh-v2",
+                "operation": "run_command",
+                "params": {
+                  "command": "rm",
+                  "arguments": "{{ ['-f', '--', vars.lock_path] | tojson }}",
+                  "allowed_exit_codes": "0",
+                  "max_output_kb": 16
+                },
+                "ignore_errors": true,
+                "version": "1.0.1",
+                "name": "SSH v2",
+                "operationTitle": "Run Command",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "a22fe47d-b4e3-5707-8446-99fa0846e4bd"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Verify Gone",
+              "description": null,
+              "arguments": {
+                "connector": "ssh-v2",
+                "operation": "run_command",
+                "params": {
+                  "command": "ls",
+                  "arguments": "{{ ['-d', '--', vars.lock_path] | tojson }}",
+                  "allowed_exit_codes": "0,1,2",
+                  "max_output_kb": 16
+                },
+                "ignore_errors": true,
+                "version": "1.0.1",
+                "name": "SSH v2",
+                "operationTitle": "Run Command",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "d9ef0ade-8a25-5a4f-9097-34d3ad9710af"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Was Removed",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "verified gone",
+                    "condition": "{{ vars.steps.Verify_Gone.data is defined and vars.steps.Verify_Gone.data is not none and vars.steps.Verify_Gone.data.exit_code != 0 }}",
+                    "step_iri": "/api/3/workflow_steps/2817f75d-0f46-55a0-afe8-10189cd225dd",
+                    "step_name": "Summarise Removed"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/079c8752-f18f-5d7f-ab21-1e3c66edf18d",
+                    "step_name": "Summarise Failed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "80bb57f6-5405-5921-8732-37acdf9f8151"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Removed",
+              "description": null,
+              "arguments": {
+                "summary": "REMOVED: stale lock {{ vars.lock_path }} on {{ vars.steps.Precheck.data.host }} (it was {{ (vars.steps.Precheck.data.stdout.split('AGE_S=')[1].split()[0] | int) // 60 }} minutes old). Verified: the path no longer exists.\n"
+              },
+              "status": null,
+              "top": "1030",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "2817f75d-0f46-55a0-afe8-10189cd225dd"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Failed",
+              "description": null,
+              "arguments": {
+                "summary": "NOT VERIFIED: {{ vars.lock_path }} still exists after the removal, or the removal could not run. Check the file permissions and whether a process still holds the file. rm said: {{ vars.steps.Remove_Lock.data.stderr if vars.steps.Remove_Lock.data is defined else 'rm did not run (see the step error)' }}\n"
+              },
+              "status": null,
+              "top": "1030",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "079c8752-f18f-5d7f-ab21-1e3c66edf18d"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Not Removed",
+              "description": null,
+              "arguments": {
+                "summary": "NOT REMOVED: {{ vars.lock_path }} {% if vars.steps.Precheck.data is not defined %}could not be checked over SSH. Nothing changed.{% elif 'STATE=missing' in vars.steps.Precheck.data.stdout %}is not a regular file (missing). Nothing to do.{% else %}is younger than {{ (vars.min_age_s | int) // 60 }} minutes, so it may still belong to a live job. Nothing changed.{% endif %}\n"
+              },
+              "status": null,
+              "top": "640",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "d68ce39f-8a68-50f1-8598-fcf452c4fa6f"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1160",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "f6e9cf8d-90a0-5ab5-9278-3edf0e06c045"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/1abd3a22-2e46-5a0b-a4e4-f2502fa713fc",
+              "sourceStep": "/api/3/workflow_steps/9eadf828-e174-5275-910f-e20bbb911801",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "1742699f-7c8c-57e5-a90e-6e6cac840084"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> Precheck",
+              "targetStep": "/api/3/workflow_steps/1d978746-e971-5e1e-9bf7-53940a7728ac",
+              "sourceStep": "/api/3/workflow_steps/1abd3a22-2e46-5a0b-a4e4-f2502fa713fc",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "4b7d7bdb-38d6-5f93-bba0-ff00ed6ae887"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Precheck -> Is Stale",
+              "targetStep": "/api/3/workflow_steps/d2ed9fc0-a970-5e79-a7fc-d8deb8cb6ca3",
+              "sourceStep": "/api/3/workflow_steps/1d978746-e971-5e1e-9bf7-53940a7728ac",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "58b9d76f-faab-5596-a88e-42279ecab920"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Is Stale -> Remove Lock",
+              "targetStep": "/api/3/workflow_steps/a22fe47d-b4e3-5707-8446-99fa0846e4bd",
+              "sourceStep": "/api/3/workflow_steps/d2ed9fc0-a970-5e79-a7fc-d8deb8cb6ca3",
+              "label": "stale enough to remove",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "13257cb9-8844-5b26-aa3d-f58ac0f30317"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Is Stale -> Summarise Not Removed",
+              "targetStep": "/api/3/workflow_steps/d68ce39f-8a68-50f1-8598-fcf452c4fa6f",
+              "sourceStep": "/api/3/workflow_steps/d2ed9fc0-a970-5e79-a7fc-d8deb8cb6ca3",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "b3bd6fb1-f47a-5b27-a0ba-7cbe854f0b1d"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Remove Lock -> Verify Gone",
+              "targetStep": "/api/3/workflow_steps/d9ef0ade-8a25-5a4f-9097-34d3ad9710af",
+              "sourceStep": "/api/3/workflow_steps/a22fe47d-b4e3-5707-8446-99fa0846e4bd",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "142b48e7-e2ac-51e4-8a5a-a94d34f18c0e"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Verify Gone -> Was Removed",
+              "targetStep": "/api/3/workflow_steps/80bb57f6-5405-5921-8732-37acdf9f8151",
+              "sourceStep": "/api/3/workflow_steps/d9ef0ade-8a25-5a4f-9097-34d3ad9710af",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "a8ca737e-a339-564c-bcca-a1a8cfb821c7"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Was Removed -> Summarise Removed",
+              "targetStep": "/api/3/workflow_steps/2817f75d-0f46-55a0-afe8-10189cd225dd",
+              "sourceStep": "/api/3/workflow_steps/80bb57f6-5405-5921-8732-37acdf9f8151",
+              "label": "verified gone",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "ed97e44b-7ede-59f7-80d1-c2854d8f777b"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Was Removed -> Summarise Failed",
+              "targetStep": "/api/3/workflow_steps/079c8752-f18f-5d7f-ab21-1e3c66edf18d",
+              "sourceStep": "/api/3/workflow_steps/80bb57f6-5405-5921-8732-37acdf9f8151",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "fa7c7fe3-f11b-5176-aa4e-91bc3ee68327"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Removed -> End",
+              "targetStep": "/api/3/workflow_steps/f6e9cf8d-90a0-5ab5-9278-3edf0e06c045",
+              "sourceStep": "/api/3/workflow_steps/2817f75d-0f46-55a0-afe8-10189cd225dd",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "d4f5b027-4e5e-5054-b31e-b3b4104050f5"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Failed -> End",
+              "targetStep": "/api/3/workflow_steps/f6e9cf8d-90a0-5ab5-9278-3edf0e06c045",
+              "sourceStep": "/api/3/workflow_steps/079c8752-f18f-5d7f-ab21-1e3c66edf18d",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "fea053ff-b65f-5c22-a1c6-84f3eae8c18c"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Not Removed -> End",
+              "targetStep": "/api/3/workflow_steps/f6e9cf8d-90a0-5ab5-9278-3edf0e06c045",
+              "sourceStep": "/api/3/workflow_steps/d68ce39f-8a68-50f1-8598-fcf452c4fa6f",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "8511dd0b-5c37-5237-ab12-18b6d7fad02e"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "01e42549-254f-5883-a945-9a176d002cd9",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "SSH: Config Drift Check",
+          "aliasName": null,
+          "tag": "#SSH v2",
+          "recordTags": [],
+          "description": "Problem: a server's configuration file must still contain the lines the change policy requires. This playbook downloads the file as an attachment (kept as evidence), then checks every expected line on the server with an exact-line grep in one script run. The summary names every missing line, or says the file matched, or says why it could not be checked.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796688238,
+          "collection": "/api/3/workflow_collections/4e7adcb6-d2fe-5c44-a927-1c9503e2c92f",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/b81348c8-b894-52f5-9290-77a5ac6b8889",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "config_path",
+                    "label": "Config file path on the server",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "expected_lines",
+                    "label": "Lines that must be present, one per line",
+                    "formType": "textarea",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "attachment_name",
+                    "label": "Attachment name for the copy (optional)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "SSH: Config Drift Check",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "e3048dd5-881f-5121-9602-c9567e712459",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "config_path": "{{vars.request.data[\"config_path\"]}}",
+                      "expected_lines": "{{vars.request.data[\"expected_lines\"]}}",
+                      "attachment_name": "{{vars.request.data[\"attachment_name\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "b81348c8-b894-52f5-9290-77a5ac6b8889"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "config_path": "{{ vars.input.params.config_path | trim }}",
+                "attach_name": "{{ vars.input.params.attachment_name or ('drift-' ~ (vars.input.params.config_path | trim).split('/')[-1]) }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "3def94eb-a02f-52af-9de4-28d723a102fa"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Fetch Config",
+              "description": null,
+              "arguments": {
+                "connector": "ssh-v2",
+                "operation": "download_file",
+                "params": {
+                  "remote_path": "{{ vars.config_path }}",
+                  "attachment_name": "{{ vars.attach_name }}",
+                  "max_size_mb": 1
+                },
+                "mock_result": "{\n  \"data\": {\n    \"filename\": \"mock.conf\",\n    \"bytes\": 1,\n    \"host\": \"mock-host\",\n    \"attachment\": {}\n  }\n}",
+                "ignore_errors": true,
+                "version": "1.0.1",
+                "name": "SSH v2",
+                "operationTitle": "Download File",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "29a3e0d6-61c1-5c5b-b64b-376a33d41f56"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Fetch Worked",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "config fetched",
+                    "condition": "{{ vars.steps.Fetch_Config.data is defined and vars.steps.Fetch_Config.data is not none }}",
+                    "step_iri": "/api/3/workflow_steps/50c57418-e781-563b-b846-d66256bcf8f6",
+                    "step_name": "Any Lines"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/3b30acf5-a752-5eb1-9ce6-bcebafa46064",
+                    "step_name": "Summarise Unreadable"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "a5d854f0-3422-5d58-960d-4b02ac454ea5"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Any Lines",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "expected lines given",
+                    "condition": "{{ (vars.input.params.expected_lines or '') | trim | length > 0 }}",
+                    "step_iri": "/api/3/workflow_steps/e9bcb9bd-5e1f-5f5e-9ad1-0e3403bc9d28",
+                    "step_name": "Check Lines"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/6d4fa24f-bf4c-5047-a5bd-28739d6be68f",
+                    "step_name": "Summarise No Lines"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "50c57418-e781-563b-b846-d66256bcf8f6"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Check Lines",
+              "description": null,
+              "arguments": {
+                "connector": "ssh-v2",
+                "operation": "run_script",
+                "params": {
+                  "interpreter": "bash",
+                  "script": "p=\"$1\"\nfor line in {% for l in vars.input.params.expected_lines.splitlines() | map('trim') | reject('equalto', '') %}'{{ l | replace(\"'\", \"'\\\\''\") }}' {% endfor %}; do\n  grep -F -x -q -e \"$line\" -- \"$p\"\n  rc=$?\n  if [ \"$rc\" -eq 0 ]; then\n    printf 'PRESENT\\t%s\\n' \"$line\"\n  elif [ \"$rc\" -eq 1 ]; then\n    printf 'MISSING\\t%s\\n' \"$line\"\n  else\n    printf 'ERROR\\t%s\\n' \"$line\"\n  fi\ndone\n",
+                  "arguments": "{{ [vars.config_path] | tojson }}",
+                  "allowed_exit_codes": "0",
+                  "max_output_kb": 64
+                },
+                "ignore_errors": true,
+                "version": "1.0.1",
+                "name": "SSH v2",
+                "operationTitle": "Run Script",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "e9bcb9bd-5e1f-5f5e-9ad1-0e3403bc9d28"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Check Drift",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "not checked",
+                    "condition": "{{ vars.steps.Check_Lines.data is not defined or vars.steps.Check_Lines.data is none }}",
+                    "step_iri": "/api/3/workflow_steps/54ed164a-dccc-5cb6-bab7-562675a59565",
+                    "step_name": "Summarise Unchecked"
+                  },
+                  {
+                    "option": "drift",
+                    "condition": "{{ 'MISSING\t' in vars.steps.Check_Lines.data.stdout }}",
+                    "step_iri": "/api/3/workflow_steps/158af930-0490-5eea-9b81-359d347e4dc7",
+                    "step_name": "Summarise Drift"
+                  },
+                  {
+                    "option": "unchecked lines",
+                    "condition": "{{ 'ERROR\t' in vars.steps.Check_Lines.data.stdout }}",
+                    "step_iri": "/api/3/workflow_steps/54ed164a-dccc-5cb6-bab7-562675a59565",
+                    "step_name": "Summarise Unchecked"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/80258035-706a-5046-acfe-e8c75e811d71",
+                    "step_name": "Summarise Match"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "d731922b-0266-5f0c-8532-737f927fe75c"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Drift",
+              "description": null,
+              "arguments": {
+                "summary": "{%- set ns = namespace(missing=[], checked=0) -%}\n{%- for row in vars.steps.Check_Lines.data.stdout.splitlines() -%}\n{%- if row.startswith('MISSING\\t') -%}\n{%- set ns.missing = ns.missing + [row.split('\\t', 1)[1]] -%}\n{%- set ns.checked = ns.checked + 1 -%}\n{%- elif row.startswith('PRESENT\\t') -%}\n{%- set ns.checked = ns.checked + 1 -%}\n{%- endif -%}\n{%- endfor -%}\nDRIFT on {{ vars.steps.Fetch_Config.data.host }} ({{ vars.config_path }}): {{ ns.missing | length }} of {{ ns.checked }} expected lines are missing. Missing: {{ ns.missing | join(' | ') }}. The copy of the file is attached as {{ vars.attach_name }}.\n"
+              },
+              "status": null,
+              "top": "1030",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "158af930-0490-5eea-9b81-359d347e4dc7"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Match",
+              "description": null,
+              "arguments": {
+                "summary": "{%- set ns = namespace(checked=0) -%}\n{%- for row in vars.steps.Check_Lines.data.stdout.splitlines() -%}\n{%- if row.startswith('PRESENT\\t') -%}\n{%- set ns.checked = ns.checked + 1 -%}\n{%- endif -%}\n{%- endfor -%}\nMATCH on {{ vars.steps.Fetch_Config.data.host }} ({{ vars.config_path }}): all {{ ns.checked }} expected lines are present. The copy of the file is attached as {{ vars.attach_name }}.\n"
+              },
+              "status": null,
+              "top": "1030",
+              "left": "1220",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "80258035-706a-5046-acfe-e8c75e811d71"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Unchecked",
+              "description": null,
+              "arguments": {
+                "summary": "NOT FULLY CHECKED on {{ vars.steps.Fetch_Config.data.host }} ({{ vars.config_path }}): the line check did not finish cleanly for every expected line, so this file must not be treated as matching. The copy of the file is attached as {{ vars.attach_name }}.\n"
+              },
+              "status": null,
+              "top": "1030",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "54ed164a-dccc-5cb6-bab7-562675a59565"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise No Lines",
+              "description": null,
+              "arguments": {
+                "summary": "NOTHING TO CHECK: no expected lines were given for {{ vars.config_path }}. The copy of the file is attached as {{ vars.attach_name }}.\n"
+              },
+              "status": null,
+              "top": "770",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "6d4fa24f-bf4c-5047-a5bd-28739d6be68f"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Unreadable",
+              "description": null,
+              "arguments": {
+                "summary": "NOT CHECKED: {{ vars.config_path }} could not be downloaded from the server (missing, unreadable or over 1 MB). There is no drift result.\n"
+              },
+              "status": null,
+              "top": "640",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "3b30acf5-a752-5eb1-9ce6-bcebafa46064"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1160",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "6f3694f2-001e-5738-8f7d-7a65a3a0c0f1"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/3def94eb-a02f-52af-9de4-28d723a102fa",
+              "sourceStep": "/api/3/workflow_steps/b81348c8-b894-52f5-9290-77a5ac6b8889",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "5ec70f3d-23b6-5e2a-be17-4460110e9efe"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> Fetch Config",
+              "targetStep": "/api/3/workflow_steps/29a3e0d6-61c1-5c5b-b64b-376a33d41f56",
+              "sourceStep": "/api/3/workflow_steps/3def94eb-a02f-52af-9de4-28d723a102fa",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "a777095c-7a57-53cf-98ec-ced761ce0d5b"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Fetch Config -> Fetch Worked",
+              "targetStep": "/api/3/workflow_steps/a5d854f0-3422-5d58-960d-4b02ac454ea5",
+              "sourceStep": "/api/3/workflow_steps/29a3e0d6-61c1-5c5b-b64b-376a33d41f56",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "48acc283-d600-5bfe-a61e-48b85b672021"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Fetch Worked -> Any Lines",
+              "targetStep": "/api/3/workflow_steps/50c57418-e781-563b-b846-d66256bcf8f6",
+              "sourceStep": "/api/3/workflow_steps/a5d854f0-3422-5d58-960d-4b02ac454ea5",
+              "label": "config fetched",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "c2471d2f-a1ba-5460-9016-290e0af5422c"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Fetch Worked -> Summarise Unreadable",
+              "targetStep": "/api/3/workflow_steps/3b30acf5-a752-5eb1-9ce6-bcebafa46064",
+              "sourceStep": "/api/3/workflow_steps/a5d854f0-3422-5d58-960d-4b02ac454ea5",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "9517bc24-5a8f-5b42-b4cf-df3f5a1f047b"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Any Lines -> Check Lines",
+              "targetStep": "/api/3/workflow_steps/e9bcb9bd-5e1f-5f5e-9ad1-0e3403bc9d28",
+              "sourceStep": "/api/3/workflow_steps/50c57418-e781-563b-b846-d66256bcf8f6",
+              "label": "expected lines given",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "4eed987b-1ab9-58b6-a7d8-9e801f5e8bfb"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Any Lines -> Summarise No Lines",
+              "targetStep": "/api/3/workflow_steps/6d4fa24f-bf4c-5047-a5bd-28739d6be68f",
+              "sourceStep": "/api/3/workflow_steps/50c57418-e781-563b-b846-d66256bcf8f6",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "74a527c7-9eb8-54c6-898a-5545912be6cc"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Check Lines -> Check Drift",
+              "targetStep": "/api/3/workflow_steps/d731922b-0266-5f0c-8532-737f927fe75c",
+              "sourceStep": "/api/3/workflow_steps/e9bcb9bd-5e1f-5f5e-9ad1-0e3403bc9d28",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "195f1f44-6edb-5949-a39b-fb8105909a90"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Check Drift -> Summarise Unchecked",
+              "targetStep": "/api/3/workflow_steps/54ed164a-dccc-5cb6-bab7-562675a59565",
+              "sourceStep": "/api/3/workflow_steps/d731922b-0266-5f0c-8532-737f927fe75c",
+              "label": "not checked",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "ff02a921-18a8-524e-86f3-56fd32f4f890"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Check Drift -> Summarise Drift",
+              "targetStep": "/api/3/workflow_steps/158af930-0490-5eea-9b81-359d347e4dc7",
+              "sourceStep": "/api/3/workflow_steps/d731922b-0266-5f0c-8532-737f927fe75c",
+              "label": "drift",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "76ec6f5b-29bb-51a7-ad81-51e60eefe49e"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Check Drift -> Summarise Unchecked",
+              "targetStep": "/api/3/workflow_steps/54ed164a-dccc-5cb6-bab7-562675a59565",
+              "sourceStep": "/api/3/workflow_steps/d731922b-0266-5f0c-8532-737f927fe75c",
+              "label": "unchecked lines",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "745320bf-c131-597f-8ae0-f6c7e489ab59"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Check Drift -> Summarise Match",
+              "targetStep": "/api/3/workflow_steps/80258035-706a-5046-acfe-e8c75e811d71",
+              "sourceStep": "/api/3/workflow_steps/d731922b-0266-5f0c-8532-737f927fe75c",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "0101f7ec-e951-577b-8614-31a6f070e8df"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Drift -> End",
+              "targetStep": "/api/3/workflow_steps/6f3694f2-001e-5738-8f7d-7a65a3a0c0f1",
+              "sourceStep": "/api/3/workflow_steps/158af930-0490-5eea-9b81-359d347e4dc7",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "626581bc-3908-5783-be3c-a33e17ece040"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Match -> End",
+              "targetStep": "/api/3/workflow_steps/6f3694f2-001e-5738-8f7d-7a65a3a0c0f1",
+              "sourceStep": "/api/3/workflow_steps/80258035-706a-5046-acfe-e8c75e811d71",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "1d6d74c6-445a-50b1-99d6-595e8afdfafd"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Unchecked -> End",
+              "targetStep": "/api/3/workflow_steps/6f3694f2-001e-5738-8f7d-7a65a3a0c0f1",
+              "sourceStep": "/api/3/workflow_steps/54ed164a-dccc-5cb6-bab7-562675a59565",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "1cb6edb9-9469-5505-b29d-688b7bb57cee"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise No Lines -> End",
+              "targetStep": "/api/3/workflow_steps/6f3694f2-001e-5738-8f7d-7a65a3a0c0f1",
+              "sourceStep": "/api/3/workflow_steps/6d4fa24f-bf4c-5047-a5bd-28739d6be68f",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "f7078cd1-c809-5119-ab5b-063d360e04f9"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Unreadable -> End",
+              "targetStep": "/api/3/workflow_steps/6f3694f2-001e-5738-8f7d-7a65a3a0c0f1",
+              "sourceStep": "/api/3/workflow_steps/3b30acf5-a752-5eb1-9ce6-bcebafa46064",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "580cfe99-498c-5c8b-8b73-13738c7fdec7"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "bd24d27b-cc47-5085-983e-81a23151fbcd",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "SSH: Collect Newest Log as Attachment",
+          "aliasName": null,
+          "tag": "#SSH v2",
+          "recordTags": [],
+          "description": "Problem: an investigation needs the latest application log from a server, not a guess at its name. This playbook lists the log directory, picks the newest .log file by modification time, reads its last lines into the summary and downloads the whole file as an attachment on the alert. It reports when no log file is there or the download fails.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796688238,
+          "collection": "/api/3/workflow_collections/4e7adcb6-d2fe-5c44-a927-1c9503e2c92f",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/d3677845-2866-50ef-80e7-34230b9e9ddc",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "log_dir",
+                    "label": "Log directory on the server",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "tail_lines",
+                    "label": "Lines to show in the summary (default 20)",
+                    "formType": "integer",
+                    "dataType": "integer",
+                    "type": "integer"
+                  },
+                  {
+                    "name": "max_size_mb",
+                    "label": "Largest log to download in MB (default 50)",
+                    "formType": "integer",
+                    "dataType": "integer",
+                    "type": "integer"
+                  }
+                ],
+                "title": "SSH: Collect Newest Log as Attachment",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "72da5f46-41f9-55e7-8154-3017ef83b2c0",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "log_dir": "{{vars.request.data[\"log_dir\"]}}",
+                      "tail_lines": "{{vars.request.data[\"tail_lines\"]}}",
+                      "max_size_mb": "{{vars.request.data[\"max_size_mb\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "d3677845-2866-50ef-80e7-34230b9e9ddc"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "log_dir": "{{ (vars.input.params.log_dir | trim).rstrip('/') }}",
+                "tail_n": "{{ (vars.input.params.tail_lines or 20) | int }}",
+                "size_mb": "{{ (vars.input.params.max_size_mb or 50) | int }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "82062566-3390-5067-b9ad-fa74d7c6fd7e"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "List Logs",
+              "description": null,
+              "arguments": {
+                "connector": "ssh-v2",
+                "operation": "list_directory",
+                "params": {
+                  "path": "{{ vars.log_dir }}"
+                },
+                "ignore_errors": true,
+                "version": "1.0.1",
+                "name": "SSH v2",
+                "operationTitle": "List Directory",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "3936ed2e-2029-5db3-8d25-214899531bea"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Choose Newest",
+              "description": null,
+              "arguments": {
+                "newest": "{%- set ns = namespace(name='', mtime=-1) -%}\n{%- for e in vars.steps.List_Logs.data.entries -%}\n{%- if e.type == 'file' and e.name.endswith('.log') and e.modified > ns.mtime -%}\n{%- set ns.name = e.name -%}\n{%- set ns.mtime = e.modified -%}\n{%- endif -%}\n{%- endfor -%}\n{{ ns.name }}\n"
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "c5ae672c-af51-582d-8905-ee612cb00a5b"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Log Available",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "log found",
+                    "condition": "{{ (vars.newest | trim) | length > 0 }}",
+                    "step_iri": "/api/3/workflow_steps/86b33859-ec03-521b-bc08-28b7d4e6d390",
+                    "step_name": "Tail Log"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/567bb1fa-2a2c-50d0-9927-a246fb38328c",
+                    "step_name": "Summarise No Log"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "e1fa4367-c4db-5b31-a58d-85eb585c0953"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Tail Log",
+              "description": null,
+              "arguments": {
+                "connector": "ssh-v2",
+                "operation": "run_command",
+                "params": {
+                  "command": "tail",
+                  "arguments": "{{ ['-n', vars.tail_n | string, '--', vars.log_dir ~ '/' ~ (vars.newest | trim)] | tojson }}",
+                  "allowed_exit_codes": "0",
+                  "max_output_kb": 64
+                },
+                "ignore_errors": true,
+                "version": "1.0.1",
+                "name": "SSH v2",
+                "operationTitle": "Run Command",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "86b33859-ec03-521b-bc08-28b7d4e6d390"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Fetch Log",
+              "description": null,
+              "arguments": {
+                "connector": "ssh-v2",
+                "operation": "download_file",
+                "mock_result": "{\n  \"data\": {\n    \"filename\": \"mock.log\",\n    \"bytes\": 1,\n    \"host\": \"mock-host\",\n    \"attachment\": {}\n  }\n}",
+                "params": {
+                  "remote_path": "{{ vars.log_dir ~ '/' ~ (vars.newest | trim) }}",
+                  "attachment_name": "{{ vars.newest | trim }}",
+                  "max_size_mb": "{{ vars.size_mb }}"
+                },
+                "ignore_errors": true,
+                "version": "1.0.1",
+                "name": "SSH v2",
+                "operationTitle": "Download File",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "dcc906e7-be52-5b12-a2fd-942c1344a581"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Fetch Worked",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "log fetched",
+                    "condition": "{{ vars.steps.Fetch_Log.data is defined and vars.steps.Fetch_Log.data is not none }}",
+                    "step_iri": "/api/3/workflow_steps/f136a3d6-2352-568a-a569-d233bc0e91b3",
+                    "step_name": "Summarise Collected"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/9ff75ac4-6f96-51c4-b132-9f1b1ed13779",
+                    "step_name": "Summarise Not Collected"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "1030",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "e565ee2b-a7db-530c-9876-184b20f40655"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Collected",
+              "description": null,
+              "arguments": {
+                "summary": "COLLECTED: {{ vars.newest | trim }} ({{ vars.steps.Fetch_Log.data.bytes }} bytes, newest of {{ vars.steps.List_Logs.data.count }} entries in {{ vars.log_dir }} on {{ vars.steps.Fetch_Log.data.host }}), saved as an attachment. Last {{ vars.tail_n }} lines:\n{{ vars.steps.Tail_Log.data.stdout | trim if vars.steps.Tail_Log.data is defined else 'tail did not run; see the step error' }}\n"
+              },
+              "status": null,
+              "top": "1160",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "f136a3d6-2352-568a-a569-d233bc0e91b3"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Not Collected",
+              "description": null,
+              "arguments": {
+                "summary": "NOT COLLECTED: {{ vars.newest | trim }} in {{ vars.log_dir }} could not be downloaded (over {{ vars.size_mb }} MB, unreadable, or the connection failed). Check the path and the size limit.\n"
+              },
+              "status": null,
+              "top": "1160",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "9ff75ac4-6f96-51c4-b132-9f1b1ed13779"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise No Log",
+              "description": null,
+              "arguments": {
+                "summary": "NOTHING COLLECTED: no .log file was found in {{ vars.log_dir }}{% if vars.steps.List_Logs.data is not defined %} (the directory could not be listed over SSH){% else %} ({{ vars.steps.List_Logs.data.count }} entries listed){% endif %}.\n"
+              },
+              "status": null,
+              "top": "770",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "567bb1fa-2a2c-50d0-9927-a246fb38328c"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1290",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "c56bb554-4f1f-5aee-a628-c4fb51ae108a"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/82062566-3390-5067-b9ad-fa74d7c6fd7e",
+              "sourceStep": "/api/3/workflow_steps/d3677845-2866-50ef-80e7-34230b9e9ddc",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "60bdfeb9-5a14-5879-99cb-d18057282d87"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> List Logs",
+              "targetStep": "/api/3/workflow_steps/3936ed2e-2029-5db3-8d25-214899531bea",
+              "sourceStep": "/api/3/workflow_steps/82062566-3390-5067-b9ad-fa74d7c6fd7e",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "cdbe9a9b-1fad-5d45-bb57-b92949fd3797"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "List Logs -> Choose Newest",
+              "targetStep": "/api/3/workflow_steps/c5ae672c-af51-582d-8905-ee612cb00a5b",
+              "sourceStep": "/api/3/workflow_steps/3936ed2e-2029-5db3-8d25-214899531bea",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "f65a8332-3ea5-5e8a-829d-f87a65566637"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Choose Newest -> Log Available",
+              "targetStep": "/api/3/workflow_steps/e1fa4367-c4db-5b31-a58d-85eb585c0953",
+              "sourceStep": "/api/3/workflow_steps/c5ae672c-af51-582d-8905-ee612cb00a5b",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "63f90af0-4047-5c30-ad37-f2359fd39be9"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Log Available -> Tail Log",
+              "targetStep": "/api/3/workflow_steps/86b33859-ec03-521b-bc08-28b7d4e6d390",
+              "sourceStep": "/api/3/workflow_steps/e1fa4367-c4db-5b31-a58d-85eb585c0953",
+              "label": "log found",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "8361b618-a6d7-5517-9eda-d68c5ca3c99d"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Log Available -> Summarise No Log",
+              "targetStep": "/api/3/workflow_steps/567bb1fa-2a2c-50d0-9927-a246fb38328c",
+              "sourceStep": "/api/3/workflow_steps/e1fa4367-c4db-5b31-a58d-85eb585c0953",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "72dfc894-0dc4-58e2-99fe-0661f0283062"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Tail Log -> Fetch Log",
+              "targetStep": "/api/3/workflow_steps/dcc906e7-be52-5b12-a2fd-942c1344a581",
+              "sourceStep": "/api/3/workflow_steps/86b33859-ec03-521b-bc08-28b7d4e6d390",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "6468596f-6dea-5a7c-856e-42546f4dcc2d"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Fetch Log -> Fetch Worked",
+              "targetStep": "/api/3/workflow_steps/e565ee2b-a7db-530c-9876-184b20f40655",
+              "sourceStep": "/api/3/workflow_steps/dcc906e7-be52-5b12-a2fd-942c1344a581",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "0fd2a900-fbfd-5527-8bda-5f631634fc74"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Fetch Worked -> Summarise Collected",
+              "targetStep": "/api/3/workflow_steps/f136a3d6-2352-568a-a569-d233bc0e91b3",
+              "sourceStep": "/api/3/workflow_steps/e565ee2b-a7db-530c-9876-184b20f40655",
+              "label": "log fetched",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "bd59536a-e8c3-5ed4-ab68-9de3ee3253b2"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Fetch Worked -> Summarise Not Collected",
+              "targetStep": "/api/3/workflow_steps/9ff75ac4-6f96-51c4-b132-9f1b1ed13779",
+              "sourceStep": "/api/3/workflow_steps/e565ee2b-a7db-530c-9876-184b20f40655",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "f8be7ac4-d7df-582a-9826-7216d46a25f6"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Collected -> End",
+              "targetStep": "/api/3/workflow_steps/c56bb554-4f1f-5aee-a628-c4fb51ae108a",
+              "sourceStep": "/api/3/workflow_steps/f136a3d6-2352-568a-a569-d233bc0e91b3",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "0464afa8-f6ae-5bef-b022-ee01ef5e3e5c"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Not Collected -> End",
+              "targetStep": "/api/3/workflow_steps/c56bb554-4f1f-5aee-a628-c4fb51ae108a",
+              "sourceStep": "/api/3/workflow_steps/9ff75ac4-6f96-51c4-b132-9f1b1ed13779",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "e6ddb175-47f7-5ccd-8c14-df5275f2a031"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise No Log -> End",
+              "targetStep": "/api/3/workflow_steps/c56bb554-4f1f-5aee-a628-c4fb51ae108a",
+              "sourceStep": "/api/3/workflow_steps/567bb1fa-2a2c-50d0-9927-a246fb38328c",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "dcf5c8ce-841a-5d8d-bf53-f9fbe6133acb"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "c7d3d1e1-ac0a-5639-bbdd-bdb365329505",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "SSH: Stage Attachment on Server and Verify",
+          "aliasName": null,
+          "tag": "#SSH v2",
+          "recordTags": [],
+          "description": "Problem: a tool on the server needs a file that an analyst already has as a FortiSOAR attachment, and the copy must be complete and have the right permissions. This playbook uploads the attachment to the path given, then reads the size and mode back over SSH and compares them with the attachment's size and the requested mode.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796688238,
+          "collection": "/api/3/workflow_collections/4e7adcb6-d2fe-5c44-a927-1c9503e2c92f",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/dd4e2a2a-35d2-5bca-a399-1d08bf7dde9a",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "attachment",
+                    "label": "Attachment IRI",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "remote_path",
+                    "label": "Destination path on the server",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  },
+                  {
+                    "name": "mode",
+                    "label": "Octal permissions (default 0644)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "SSH: Stage Attachment on Server and Verify",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "507e57db-d102-5ffe-a509-7fbad8c47c06",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "attachment": "{{vars.request.data[\"attachment\"]}}",
+                      "remote_path": "{{vars.request.data[\"remote_path\"]}}",
+                      "mode": "{{vars.request.data[\"mode\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "dd4e2a2a-35d2-5bca-a399-1d08bf7dde9a"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Prepare",
+              "description": null,
+              "arguments": {
+                "remote_path": "{{ vars.input.params.remote_path | trim }}",
+                "mode_req": "{{ (vars.input.params.mode or '0644') | trim }}"
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "b67d9f2c-746c-5acd-9ccc-32dfd4169787"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Upload",
+              "description": null,
+              "arguments": {
+                "connector": "ssh-v2",
+                "operation": "upload_file",
+                "params": {
+                  "file": "{{ vars.input.params.attachment | trim }}",
+                  "remote_path": "{{ vars.remote_path }}",
+                  "mode": "{{ vars.mode_req }}"
+                },
+                "ignore_errors": true,
+                "version": "1.0.1",
+                "name": "SSH v2",
+                "operationTitle": "Upload File",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "610ea49d-9553-5949-a257-7171c52eff16"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Upload Worked",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "uploaded",
+                    "condition": "{{ vars.steps.Upload.data is defined and vars.steps.Upload.data is not none }}",
+                    "step_iri": "/api/3/workflow_steps/d95fef9d-1eb3-503b-bd90-15d0c0def83c",
+                    "step_name": "Measure"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/87e2e5c8-a81e-58bb-89d8-0dc20e476071",
+                    "step_name": "Summarise Upload Failed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "05e229e9-e5e6-5279-8a13-3ca698f3f11d"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Measure",
+              "description": null,
+              "arguments": {
+                "connector": "ssh-v2",
+                "operation": "run_command",
+                "params": {
+                  "command": "stat",
+                  "arguments": "{{ ['-c', '%s %a', '--', vars.remote_path] | tojson }}",
+                  "allowed_exit_codes": "0",
+                  "max_output_kb": 16
+                },
+                "ignore_errors": true,
+                "version": "1.0.1",
+                "name": "SSH v2",
+                "operationTitle": "Run Command",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "d95fef9d-1eb3-503b-bd90-15d0c0def83c"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Size Mode Check",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "size and mode match",
+                    "condition": "{{ vars.steps.Measure.data is defined and vars.steps.Measure.data is not none and (vars.steps.Measure.data.stdout.split()[0] | int) == (vars.steps.Upload.data.bytes | int) and vars.steps.Measure.data.stdout.split()[1] == vars.mode_req.lstrip('0') }}",
+                    "step_iri": "/api/3/workflow_steps/f25daed8-818d-5590-9f49-2bed0617ed6a",
+                    "step_name": "Summarise Verified"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/e81ef8a1-1475-55a4-af36-d0cb94479c17",
+                    "step_name": "Summarise Mismatch"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "770",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "28dcf551-f743-582f-8115-f61be9b39dfc"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Verified",
+              "description": null,
+              "arguments": {
+                "summary": "STAGED on {{ vars.steps.Upload.data.host }}: {{ vars.remote_path }} is {{ vars.steps.Upload.data.bytes }} bytes with mode {{ vars.mode_req }}, the same size as the attachment and the requested permissions.\n"
+              },
+              "status": null,
+              "top": "900",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "f25daed8-818d-5590-9f49-2bed0617ed6a"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Mismatch",
+              "description": null,
+              "arguments": {
+                "summary": "STAGED BUT NOT VERIFIED: {{ vars.remote_path }} was uploaded, but the read-back {{ 'did not run' if vars.steps.Measure.data is not defined else ('shows ' ~ vars.steps.Measure.data.stdout | trim) }} does not match the attachment size {{ vars.steps.Upload.data.bytes }} and mode {{ vars.mode_req }}. Do not use the file until this is checked.\n"
+              },
+              "status": null,
+              "top": "900",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "e81ef8a1-1475-55a4-af36-d0cb94479c17"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Upload Failed",
+              "description": null,
+              "arguments": {
+                "summary": "NOT STAGED: the upload of the attachment to {{ vars.remote_path }} failed. Check that the attachment still has a file, that the path's folder exists and that the account can write there.\n"
+              },
+              "status": null,
+              "top": "640",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "87e2e5c8-a81e-58bb-89d8-0dc20e476071"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "1030",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "dce42c91-2809-5afc-aabc-ffd3c13c8d83"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Prepare",
+              "targetStep": "/api/3/workflow_steps/b67d9f2c-746c-5acd-9ccc-32dfd4169787",
+              "sourceStep": "/api/3/workflow_steps/dd4e2a2a-35d2-5bca-a399-1d08bf7dde9a",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "7588e045-01c8-5b03-81e1-cd210d9d25ff"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Prepare -> Upload",
+              "targetStep": "/api/3/workflow_steps/610ea49d-9553-5949-a257-7171c52eff16",
+              "sourceStep": "/api/3/workflow_steps/b67d9f2c-746c-5acd-9ccc-32dfd4169787",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "87c787ba-5ddc-5a5c-9b3c-d0cda9b0e64b"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Upload -> Upload Worked",
+              "targetStep": "/api/3/workflow_steps/05e229e9-e5e6-5279-8a13-3ca698f3f11d",
+              "sourceStep": "/api/3/workflow_steps/610ea49d-9553-5949-a257-7171c52eff16",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "5bfe0a63-7ec4-520a-8c2c-7ada29efe1db"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Upload Worked -> Measure",
+              "targetStep": "/api/3/workflow_steps/d95fef9d-1eb3-503b-bd90-15d0c0def83c",
+              "sourceStep": "/api/3/workflow_steps/05e229e9-e5e6-5279-8a13-3ca698f3f11d",
+              "label": "uploaded",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "6ad7be5a-65eb-5a0c-857f-3ea34691f57b"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Upload Worked -> Summarise Upload Failed",
+              "targetStep": "/api/3/workflow_steps/87e2e5c8-a81e-58bb-89d8-0dc20e476071",
+              "sourceStep": "/api/3/workflow_steps/05e229e9-e5e6-5279-8a13-3ca698f3f11d",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "c8805600-86fa-5477-a93d-a67ca0a9b52a"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Measure -> Size Mode Check",
+              "targetStep": "/api/3/workflow_steps/28dcf551-f743-582f-8115-f61be9b39dfc",
+              "sourceStep": "/api/3/workflow_steps/d95fef9d-1eb3-503b-bd90-15d0c0def83c",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "984e452d-06b1-5e75-9c1f-80ea00d59c6d"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Size Mode Check -> Summarise Verified",
+              "targetStep": "/api/3/workflow_steps/f25daed8-818d-5590-9f49-2bed0617ed6a",
+              "sourceStep": "/api/3/workflow_steps/28dcf551-f743-582f-8115-f61be9b39dfc",
+              "label": "size and mode match",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "2c433713-799e-589f-8ac4-d656e1eb211e"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Size Mode Check -> Summarise Mismatch",
+              "targetStep": "/api/3/workflow_steps/e81ef8a1-1475-55a4-af36-d0cb94479c17",
+              "sourceStep": "/api/3/workflow_steps/28dcf551-f743-582f-8115-f61be9b39dfc",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "4e355724-4f32-525e-9b14-cb49ce483650"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Verified -> End",
+              "targetStep": "/api/3/workflow_steps/dce42c91-2809-5afc-aabc-ffd3c13c8d83",
+              "sourceStep": "/api/3/workflow_steps/f25daed8-818d-5590-9f49-2bed0617ed6a",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "6e34c087-e997-542c-a800-822bd6918383"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Mismatch -> End",
+              "targetStep": "/api/3/workflow_steps/dce42c91-2809-5afc-aabc-ffd3c13c8d83",
+              "sourceStep": "/api/3/workflow_steps/e81ef8a1-1475-55a4-af36-d0cb94479c17",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "b1de7341-858f-54da-9907-13a86ccd1fbb"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Upload Failed -> End",
+              "targetStep": "/api/3/workflow_steps/dce42c91-2809-5afc-aabc-ffd3c13c8d83",
+              "sourceStep": "/api/3/workflow_steps/87e2e5c8-a81e-58bb-89d8-0dc20e476071",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "00e2fc7b-ead1-5910-a458-d226861964e0"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "bab359d0-ff1c-52f2-a2ca-580d18e26535",
+          "owners": [],
+          "isPrivate": false
+        },
+        {
+          "@type": "Workflow",
+          "name": "SSH: Verify Host Key Identity",
+          "aliasName": null,
+          "tag": "#SSH v2",
+          "recordTags": [],
+          "description": "Problem: a server was rebuilt or its address changed, and a playbook is about to run commands on whatever answers. This playbook signs in, reads the server's host key fingerprint and compares it with the fingerprint the analyst expects. It reports a match, a changed key, or that the server could not be reached, so nothing else runs on an unknown host.",
+          "isActive": true,
+          "debug": false,
+          "singleRecordExecution": false,
+          "remoteExecutableFlag": 0,
+          "parameters": [],
+          "synchronous": false,
+          "lastModifyDate": 1796688238,
+          "collection": "/api/3/workflow_collections/4e7adcb6-d2fe-5c44-a927-1c9503e2c92f",
+          "versions": [],
+          "triggerStep": "/api/3/workflow_steps/3eebb2c0-913e-57a5-8668-e21a04a01c9b",
+          "steps": [
+            {
+              "@type": "WorkflowStep",
+              "name": "Start",
+              "description": null,
+              "arguments": {
+                "inputVariables": [
+                  {
+                    "name": "expected_fingerprint",
+                    "label": "Expected SHA256 fingerprint (as ssh-keygen -lf prints it)",
+                    "formType": "text",
+                    "dataType": "text",
+                    "type": "string"
+                  }
+                ],
+                "title": "SSH: Verify Host Key Identity",
+                "resources": [
+                  "alerts"
+                ],
+                "route": "3b667fcf-ad05-5763-b58b-634dd573b3f3",
+                "step_variables": {
+                  "input": {
+                    "params": {
+                      "expected_fingerprint": "{{vars.request.data[\"expected_fingerprint\"]}}"
+                    },
+                    "records": "{{vars.input.records}}"
+                  }
+                },
+                "triggerOnSource": true,
+                "triggerOnReplicate": false,
+                "noRecordExecution": true,
+                "singleRecordExecution": false,
+                "__triggerLimit": true,
+                "executeButtonText": "Execute",
+                "showToasterMessage": {
+                  "visible": false,
+                  "messageVisible": true
+                },
+                "displayConditions": {
+                  "alerts": {
+                    "sort": [],
+                    "limit": 30,
+                    "logic": "AND",
+                    "filters": []
+                  }
+                }
+              },
+              "status": null,
+              "top": "120",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/f414d039-bb0d-4e59-9c39-a8f1e880b18a",
+              "group": null,
+              "uuid": "3eebb2c0-913e-57a5-8668-e21a04a01c9b"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Read Key",
+              "description": null,
+              "arguments": {
+                "connector": "ssh-v2",
+                "operation": "get_host_key",
+                "ignore_errors": true,
+                "version": "1.0.1",
+                "name": "SSH v2",
+                "operationTitle": "Get Host Key",
+                "step_variables": [],
+                "pickFromTenant": false,
+                "config": ""
+              },
+              "status": null,
+              "top": "250",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "0e9b2f5c-07a5-527f-b4cf-22e688213d46"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Host Reachable",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "key read",
+                    "condition": "{{ vars.steps.Read_Key.data is defined and vars.steps.Read_Key.data is not none }}",
+                    "step_iri": "/api/3/workflow_steps/5b318d22-8ee6-5e2c-a580-695b81a4bd94",
+                    "step_name": "Compare Fingerprint"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/b1cf3b7c-8b00-5f85-ad9f-0ce3e63c5676",
+                    "step_name": "Summarise Unreachable"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "380",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "11f3724f-4758-5f6f-95e4-e6d403ab335e"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Compare Fingerprint",
+              "description": null,
+              "arguments": {
+                "conditions": [
+                  {
+                    "option": "fingerprint matches",
+                    "condition": "{{ vars.steps.Read_Key.data.host_key_fingerprint == (vars.input.params.expected_fingerprint | trim) }}",
+                    "step_iri": "/api/3/workflow_steps/68f56c5e-7db6-5771-905b-23e452e1e7f7",
+                    "step_name": "Summarise Match"
+                  },
+                  {
+                    "option": "Else",
+                    "default": true,
+                    "step_iri": "/api/3/workflow_steps/9c7cd925-1d8f-536e-a8d7-5dbcf8ca39ee",
+                    "step_name": "Summarise Changed"
+                  }
+                ]
+              },
+              "status": null,
+              "top": "510",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/12254cf5-5db7-4b1a-8cb1-3af081924b28",
+              "group": null,
+              "uuid": "5b318d22-8ee6-5e2c-a580-695b81a4bd94"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Match",
+              "description": null,
+              "arguments": {
+                "summary": "TRUSTED: {{ vars.steps.Read_Key.data.host }} presents host key {{ vars.steps.Read_Key.data.host_key_fingerprint }}, the expected fingerprint.\n"
+              },
+              "status": null,
+              "top": "640",
+              "left": "200",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "68f56c5e-7db6-5771-905b-23e452e1e7f7"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Changed",
+              "description": null,
+              "arguments": {
+                "summary": "UNTRUSTED: {{ vars.steps.Read_Key.data.host }} presents host key {{ vars.steps.Read_Key.data.host_key_fingerprint }}, which is NOT the expected fingerprint. The server was rebuilt, the address moved or something else answers. Do not run commands here until this is explained.\n"
+              },
+              "status": null,
+              "top": "640",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "9c7cd925-1d8f-536e-a8d7-5dbcf8ca39ee"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "Summarise Unreachable",
+              "description": null,
+              "arguments": {
+                "summary": "UNKNOWN: the host key could not be read (no sign-in, or the server did not answer). Nothing was trusted or run.\n"
+              },
+              "status": null,
+              "top": "510",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/04d0cf46-b6a8-42c4-8683-60a7eaa69e8f",
+              "group": null,
+              "uuid": "b1cf3b7c-8b00-5f85-ad9f-0ce3e63c5676"
+            },
+            {
+              "@type": "WorkflowStep",
+              "name": "End",
+              "description": null,
+              "arguments": {
+                "connector": "cyops_utilities",
+                "operation": "no_op",
+                "config": "",
+                "params": {},
+                "version": "3.7.2",
+                "name": "Utilities",
+                "operationTitle": "Utils: No Operation",
+                "step_variables": [],
+                "pickFromTenant": false
+              },
+              "status": null,
+              "top": "770",
+              "left": "540",
+              "stepType": "/api/3/workflow_step_types/0bfed618-0316-11e7-93ae-92361f002671",
+              "group": null,
+              "uuid": "fbfd469b-2533-58fa-adef-8770a6c6f980"
+            }
+          ],
+          "routes": [
+            {
+              "@type": "WorkflowRoute",
+              "name": "Start -> Read Key",
+              "targetStep": "/api/3/workflow_steps/0e9b2f5c-07a5-527f-b4cf-22e688213d46",
+              "sourceStep": "/api/3/workflow_steps/3eebb2c0-913e-57a5-8668-e21a04a01c9b",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "2b1eda19-3477-53bb-9932-5f7bc76e3052"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Read Key -> Host Reachable",
+              "targetStep": "/api/3/workflow_steps/11f3724f-4758-5f6f-95e4-e6d403ab335e",
+              "sourceStep": "/api/3/workflow_steps/0e9b2f5c-07a5-527f-b4cf-22e688213d46",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "f095d53d-e2c2-5039-85f1-e34e9aaebe01"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Host Reachable -> Compare Fingerprint",
+              "targetStep": "/api/3/workflow_steps/5b318d22-8ee6-5e2c-a580-695b81a4bd94",
+              "sourceStep": "/api/3/workflow_steps/11f3724f-4758-5f6f-95e4-e6d403ab335e",
+              "label": "key read",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "81956daa-0d2b-5f1a-b598-7ab04c2a1537"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Host Reachable -> Summarise Unreachable",
+              "targetStep": "/api/3/workflow_steps/b1cf3b7c-8b00-5f85-ad9f-0ce3e63c5676",
+              "sourceStep": "/api/3/workflow_steps/11f3724f-4758-5f6f-95e4-e6d403ab335e",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "f6190712-6855-539e-930a-8b8edc396877"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Compare Fingerprint -> Summarise Match",
+              "targetStep": "/api/3/workflow_steps/68f56c5e-7db6-5771-905b-23e452e1e7f7",
+              "sourceStep": "/api/3/workflow_steps/5b318d22-8ee6-5e2c-a580-695b81a4bd94",
+              "label": "fingerprint matches",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "2ae5cc0b-d29e-5707-be0f-8e61f6d54fa5"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Compare Fingerprint -> Summarise Changed",
+              "targetStep": "/api/3/workflow_steps/9c7cd925-1d8f-536e-a8d7-5dbcf8ca39ee",
+              "sourceStep": "/api/3/workflow_steps/5b318d22-8ee6-5e2c-a580-695b81a4bd94",
+              "label": "Else",
+              "isExecuted": false,
+              "group": null,
+              "uuid": "e2e2e067-7b65-598d-ad70-5bab9da2246d"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Match -> End",
+              "targetStep": "/api/3/workflow_steps/fbfd469b-2533-58fa-adef-8770a6c6f980",
+              "sourceStep": "/api/3/workflow_steps/68f56c5e-7db6-5771-905b-23e452e1e7f7",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "58ce1559-a528-5b70-a070-5865b18227c0"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Changed -> End",
+              "targetStep": "/api/3/workflow_steps/fbfd469b-2533-58fa-adef-8770a6c6f980",
+              "sourceStep": "/api/3/workflow_steps/9c7cd925-1d8f-536e-a8d7-5dbcf8ca39ee",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "4bb1cade-9200-5ead-a4bc-ad8b827a27a6"
+            },
+            {
+              "@type": "WorkflowRoute",
+              "name": "Summarise Unreachable -> End",
+              "targetStep": "/api/3/workflow_steps/fbfd469b-2533-58fa-adef-8770a6c6f980",
+              "sourceStep": "/api/3/workflow_steps/b1cf3b7c-8b00-5f85-ad9f-0ce3e63c5676",
+              "label": null,
+              "isExecuted": false,
+              "group": null,
+              "uuid": "d31ba4d1-aca2-5aa7-beed-9f610a2f4a9d"
+            }
+          ],
+          "groups": [],
+          "priority": "/api/3/picklists/9e8d41e4-8ada-4a2c-bd02-07f62c6d0a00",
+          "playbookOrigin": null,
+          "isEditable": true,
+          "uuid": "9dbb707f-de21-53e8-be40-556d3ca1a9d3",
+          "owners": [],
+          "isPrivate": false
+        }
+      ]
+    }
+  ]
+}
