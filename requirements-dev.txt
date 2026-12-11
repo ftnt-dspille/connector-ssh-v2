@@ -1,5 +1,5 @@
 pytest>=8.0
 paramiko>=2.11
-ruff>=0.6
+ruff==0.17.6
 mypy>=1.10
 types-paramiko>=3.4
