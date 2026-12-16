@@ -1,3 +1,11 @@
+#### 1.0.2
+
+##### What's Changed
+
+- **Help link** on the connector listing (the repository README).
+- **Parameter tooltips** completed: what Run Script's script is (stdin, nothing written to disk), what Download File names the attachment it creates, and what List Directory lists by default.
+- The live end-to-end harness is named `tests/live/test_use_cases_e2e.py` so the shelf's test-signal scanner finds it (same harness; invoked the same way).
+
 #### 1.0.1
 
 ##### What's Changed
