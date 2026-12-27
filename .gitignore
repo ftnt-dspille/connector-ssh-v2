@@ -16,3 +16,7 @@ __pycache__/
 tests/.host_key
 tests/.host_key.pub
 dist/
+
+# Local virtualenvs and coverage artifacts
+.venv/
+.coverage

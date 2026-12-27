@@ -5,11 +5,11 @@
   "publisher": "Fortinet",
   "cs_approved": false,
   "cs_compatible": true,
-  "version": "1.0.1",
+  "version": "1.0.2",
   "category": "Utilities",
   "icon_small_name": "ssh_small.png",
   "icon_large_name": "ssh_large.png",
-  "help_online": "",
+  "help_online": "https://github.com/ftnt-dspille/connector-ssh-v2#readme",
   "tags": [
     "SSH",
     "SFTP"
@@ -278,7 +278,8 @@
           "type": "textarea",
           "required": true,
           "editable": true,
-          "visible": true
+          "visible": true,
+          "tooltip": "The script text, sent to the interpreter on stdin. Nothing is written to the server's disk."
         },
         {
           "title": "Arguments",
@@ -395,7 +396,8 @@
           "type": "text",
           "required": false,
           "editable": true,
-          "visible": true
+          "visible": true,
+          "tooltip": "Name for the attachment created in FortiSOAR. Defaults to the file's own name."
         },
         {
           "title": "Max Size (MB)",
@@ -430,7 +432,8 @@
           "required": false,
           "editable": true,
           "visible": true,
-          "value": "."
+          "value": ".",
+          "tooltip": "Directory to list, relative to the sign-in account's home or absolute. Default is the home directory."
         }
       ],
       "output_schema": {

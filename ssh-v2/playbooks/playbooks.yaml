@@ -6,7 +6,7 @@
 # what the server returned, and ends with a plain-language "summary" variable an analyst can act
 # on. Commands are fixed and read-only unless the playbook is a gated remediation.
 
-collection: Sample - SSH v2 - 1.0.1
+collection: Sample - SSH v2 - 1.0.2
 description: >-
   Use-case playbooks for the SSH v2 connector. They run a read-only host diagnostic into an
   alert, remediate a stale lock behind a precheck gate, check a config file against expected
