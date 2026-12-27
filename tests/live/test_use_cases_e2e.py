@@ -29,6 +29,12 @@ import time
 import uuid
 import warnings
 
+if __name__ != "__main__":
+    import pytest
+
+    # No pytest cases here: this script needs a live box and pyfsr, which CI does not install.
+    pytest.skip("live script: run this file directly", allow_module_level=True)
+
 warnings.filterwarnings("ignore")
 from pyfsr.instances import InstanceRegistry  # noqa: E402
 
